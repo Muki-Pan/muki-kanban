@@ -1,40 +1,36 @@
-# waterfall-api (Phase 01B)
+# waterfall-api (Phase 02A)
 
-Cloudflare Worker + D1 data foundation for Waterfall 3.0 preview.
+Cloudflare Worker + D1. Phase 02A: Owner credential management under Access-aligned `/owner`.
 
 ## Local
 
 ```bash
-cp .dev.vars.example .dev.vars   # set OWNER_DEV_TOKEN
+cp .dev.vars.example .dev.vars   # OWNER_DEV_TOKEN only — no ACCESS_* for local
 npm install
 npx wrangler d1 migrations apply waterfall-v3-preview --local -y
 npx wrangler d1 execute waterfall-v3-preview --local --file=./seeds/seed.sql -y
+npx wrangler d1 execute waterfall-v3-preview --local --file=./seeds/seed.local-credentials.sql -y
+npm run verify:cred-manager
 npm run verify:local
-# or: npm run dev  → http://127.0.0.1:8788/health
 ```
 
-Fixture agent tokens (local only; DB stores SHA-256 hashes):
+## Owner credentials
 
-- `wf_agent_cursor_01b_local`
-- `wf_agent_codex_01b_local`
-- `wf_agent_gpt_readonly_01b_local` (read-only; reserved scopes `planning:write` / `review:write` not granted)
+| Method | Path | Notes |
+|--------|------|-------|
+| GET | `/owner/api/credentials` | Access path; metadata only |
+| POST | `/owner/api/credentials` | mint; `X-Waterfall-Owner: 1`; token once; `no-store` |
+| POST | `/owner/api/credentials/:id/rotate` | D-1 same id new hash |
+| POST | `/owner/api/credentials/:id/revoke` | keep row |
+| POST | `/owner/api/credentials/reissue-lost` | D-4 revoke + new ids |
+| — | `/v1/credentials*` | **410 moved** |
 
-## Remote preview
+Auth: `actor.auth === cloudflare_access` when `ACCESS_*` set; local may use `owner_dev_token`.
 
-Deployed (free Workers.dev + independent D1):
+Console: `GET /owner`. Templates: `executor` / `readonly`. Reserved scopes never granted.
 
-**https://waterfall-v3-preview.ezelxixineight.workers.dev**
+## Remote
 
-Recreate / redeploy (requires `CLOUDFLARE_API_TOKEN` with Workers Scripts Edit + D1 Edit + Account read):
+https://waterfall-v3-preview.ezelxixineight.workers.dev
 
-```bash
-# D1 already created as waterfall-v3-preview — skip create if database_id is in wrangler.toml
-npx wrangler d1 migrations apply waterfall-v3-preview --remote -y
-npx wrangler d1 execute waterfall-v3-preview --remote --file=./seeds/seed.sql -y
-npx wrangler secret put OWNER_DEV_TOKEN
-npx wrangler deploy
-```
-
-Cloudflare Access (human, remaining): create Access app for `waterfall-v3-preview.ezelxixineight.workers.dev`, then set secrets `ACCESS_TEAM_DOMAIN` + `ACCESS_AUD`.
-
-Does **not** bind to `kanban.muki.work`.
+Deploy same free Worker+D1. Reissue lost live via Access Console (not DEV token). Keep `kanban.muki.work` untouched.

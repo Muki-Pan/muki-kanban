@@ -19,17 +19,24 @@ function assert(cond, name, detail) {
   else results.failed.push({ name, detail });
 }
 
-async function api(token, method, p, body) {
+async function api(token, method, p, body, opts = {}) {
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  };
+  if (opts.ownerCsrf) headers['X-Waterfall-Owner'] = '1';
   const res = await fetch(`${BASE}${p}`, {
     method,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
   return { status: res.status, data };
+}
+
+const CRED = '/owner/api/credentials';
+function ownerApi(method, p, body) {
+  return api(OWNER, method, p, body, { ownerCsrf: method !== 'GET' });
 }
 
 function run(cmd, args, opts = {}) {
@@ -240,14 +247,175 @@ async function main() {
     const renew = await api(CODEX, 'POST', '/v1/tasks/task_lease_recovery/claim/renew');
     assert(renew.status === 200 && renew.data.task.claimExpiresAt, 'lease.renew', renew.data);
 
-    // Credential revoke
-    const rev = await api(OWNER, 'POST', '/v1/credentials/agent_gpt/revoke');
+    // Credential revoke (existing fixture) via Access-aligned owner API
+    const rev = await ownerApi('POST', `${CRED}/agent_gpt/revoke`);
     assert(rev.status === 200, 'credential.revoke', rev.data);
     const gptAfter = await api(GPT, 'GET', '/v1/me');
     assert(gptAfter.status === 401 && gptAfter.data.error === 'credential_revoked', 'credential.revoked_denied', gptAfter.data);
 
-    results.notes.push('Local D1 via wrangler --local only; remote D1/Worker deploy requires Cloudflare auth token.');
-    results.notes.push('Cloudflare Access wiring is code-ready (ACCESS_TEAM_DOMAIN + ACCESS_AUD) but application creation is a human dashboard step.');
+    // Phase 02A credential management under /owner/api
+    const legacy = await api(OWNER, 'GET', '/v1/credentials');
+    assert(legacy.status === 410 && legacy.data.error === 'moved', 'cred02a.legacy_v1_gone', legacy.data);
+
+    const unauthList = await api('invalid', 'GET', CRED);
+    assert(unauthList.status === 401, 'cred02a.unauth_list', { status: unauthList.status });
+
+    const agentList = await api(CURSOR, 'GET', CRED);
+    assert(agentList.status === 403 && agentList.data.error === 'owner_only', 'cred02a.agent_cannot_list', agentList.data);
+
+    const noCsrf = await api(OWNER, 'POST', CRED, { name: 'Evil', template: 'executor' });
+    assert(noCsrf.status === 403 && noCsrf.data.error === 'csrf_header_required', 'cred02a.csrf_required', noCsrf.data);
+
+    const agentMint = await api(
+      CURSOR,
+      'POST',
+      CRED,
+      { name: 'Evil', template: 'executor' },
+      { ownerCsrf: true }
+    );
+    assert(agentMint.status === 403 && agentMint.data.error === 'owner_only', 'cred02a.agent_cannot_mint', agentMint.data);
+
+    const badScope = await ownerApi('POST', CRED, {
+      name: 'Bad',
+      scopes: ['planning:write'],
+    });
+    assert(
+      badScope.status === 400 && badScope.data.error === 'reserved_scopes_forbidden',
+      'cred02a.reject_reserved',
+      { error: badScope.data.error, reserved: badScope.data.reserved }
+    );
+
+    const readonlyWrite = await ownerApi('POST', CRED, {
+      name: 'Bad RO',
+      template: 'readonly',
+      scopes: ['tasks:read', 'tasks:claim'],
+    });
+    assert(
+      readonlyWrite.status === 400 &&
+        (readonlyWrite.data.error === 'template_scope_mismatch' ||
+          readonlyWrite.data.error === 'readonly_cannot_include_write_scopes'),
+      'cred02a.readonly_no_write',
+      { error: readonlyWrite.data.error }
+    );
+
+    const minted = await ownerApi('POST', CRED, {
+      id: 'agent_verify_02a',
+      name: 'Verify Executor 02A',
+      template: 'executor',
+    });
+    const mintToken = minted.data?.token;
+    assert(
+      minted.status === 200 &&
+        !!mintToken &&
+        minted.data.credential?.id === 'agent_verify_02a' &&
+        minted.data.credential?.status === 'active' &&
+        !('token_hash' in (minted.data.credential || {})),
+      'cred02a.mint_once',
+      {
+        status: minted.status,
+        id: minted.data?.credential?.id,
+        hasToken: !!mintToken,
+        scopes: minted.data?.credential?.scopes,
+      }
+    );
+
+    const listed = await ownerApi('GET', CRED);
+    const listedRow = (listed.data.credentials || []).find((c) => c.id === 'agent_verify_02a');
+    assert(
+      listed.status === 200 &&
+        listedRow &&
+        !('token' in listedRow) &&
+        !('token_hash' in listedRow) &&
+        listedRow.status === 'active',
+      'cred02a.list_metadata_only',
+      { keys: listedRow ? Object.keys(listedRow) : null, status: listedRow?.status }
+    );
+
+    const meNew = await api(mintToken, 'GET', '/v1/me');
+    assert(meNew.status === 200 && meNew.data.actor?.id === 'agent_verify_02a', 'cred02a.new_token_auth', {
+      id: meNew.data?.actor?.id,
+    });
+
+    const rotated = await ownerApi('POST', `${CRED}/agent_verify_02a/rotate`, {});
+    const rotToken = rotated.data?.token;
+    assert(
+      rotated.status === 200 && !!rotToken && rotToken !== mintToken,
+      'cred02a.rotate_same_id',
+      { hasToken: !!rotToken, sameId: rotated.data?.credential?.id === 'agent_verify_02a' }
+    );
+
+    const oldDenied = await api(mintToken, 'GET', '/v1/me');
+    assert(oldDenied.status === 401, 'cred02a.old_token_dead', {
+      status: oldDenied.status,
+      error: oldDenied.data?.error,
+    });
+
+    const meRot = await api(rotToken, 'GET', '/v1/me');
+    assert(meRot.status === 200 && meRot.data.actor?.id === 'agent_verify_02a', 'cred02a.rotated_token_auth', {
+      id: meRot.data?.actor?.id,
+    });
+
+    const gptMint = await ownerApi('POST', CRED, {
+      id: 'agent_gpt_verify_02a',
+      name: 'Verify GPT RO 02A',
+      template: 'readonly',
+    });
+    const gptTok = gptMint.data?.token;
+    assert(gptMint.status === 200 && !!gptTok, 'cred02a.mint_readonly', { hasToken: !!gptTok });
+    const gptMe = await api(gptTok, 'GET', '/v1/me');
+    assert(gptMe.status === 200 && gptMe.data.actor?.id === 'agent_gpt_verify_02a', 'cred02a.readonly_me', {
+      scopes: gptMe.data?.actor?.scopes,
+    });
+    const gptClaim2 = await api(gptTok, 'POST', '/v1/tasks/task_lease_recovery/claim');
+    assert(gptClaim2.status === 403, 'cred02a.readonly_no_claim', { error: gptClaim2.data?.error });
+
+    // D-4: revoke then mint successor (do not reuse revoked id)
+    const rev2 = await ownerApi('POST', `${CRED}/agent_verify_02a/revoke`);
+    assert(rev2.status === 200, 'cred02a.revoke_minted', { id: rev2.data?.id });
+    const afterRev = await api(rotToken, 'GET', '/v1/me');
+    assert(afterRev.status === 401, 'cred02a.revoked_rotated_dead', { error: afterRev.data?.error });
+
+    const reuseRetired = await ownerApi('POST', CRED, {
+      id: 'agent_verify_02a',
+      name: 'Reuse',
+      template: 'executor',
+    });
+    assert(
+      reuseRetired.status === 409 && reuseRetired.data.error === 'id_retired_use_new_id',
+      'cred02a.no_reuse_revoked_id',
+      { error: reuseRetired.data.error }
+    );
+
+    const successor = await ownerApi('POST', CRED, {
+      id: 'agent_verify_02a_v2',
+      name: 'Successor',
+      template: 'executor',
+    });
+    assert(
+      successor.status === 200 && successor.data.credential?.id === 'agent_verify_02a_v2',
+      'cred02a.mint_successor',
+      { id: successor.data?.credential?.id, hasToken: !!successor.data?.token }
+    );
+
+    const listAfter = await ownerApi('GET', CRED);
+    const retiredRow = (listAfter.data.credentials || []).find((c) => c.id === 'agent_verify_02a');
+    assert(
+      retiredRow?.status === 'revoked',
+      'cred02a.audit_revoked_row_kept',
+      { status: retiredRow?.status }
+    );
+
+    const ownerPage = await fetch(`${BASE}/owner`);
+    const ownerHtml = await ownerPage.text();
+    assert(
+      ownerPage.status === 200 && ownerHtml.includes('Agent Credentials') && ownerHtml.includes('签发'),
+      'cred02a.owner_console_html',
+      { status: ownerPage.status, len: ownerHtml.length }
+    );
+
+    results.notes.push('Local D1 via wrangler --local only; remote deploy requires Cloudflare auth + Access Owner.');
+    results.notes.push('Phase 02A: /owner/api credentials + CSRF + D-4 successor ids; results omit plaintext tokens.');
+    results.notes.push('When ACCESS_* set, credential APIs require actor.auth === cloudflare_access (not owner_dev_token).');
   } finally {
     try {
       process.kill(-server.pid, 'SIGTERM');

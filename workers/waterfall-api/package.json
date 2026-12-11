@@ -2,7 +2,7 @@
   "name": "waterfall-api",
   "version": "0.1.0",
   "private": true,
-  "description": "Waterfall 3.0 Phase 01B Worker + D1 data foundation",
+  "description": "Waterfall 3.0 Worker + D1 (Phase 02A credential management)",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --local --port 8788",
@@ -10,7 +10,9 @@
     "seed:local": "wrangler d1 execute waterfall-v3-preview --local --file=./seeds/seed.sql -y && wrangler d1 execute waterfall-v3-preview --local --file=./seeds/seed.local-credentials.sql -y",
     "verify:local": "node scripts/verify-local.mjs",
     "verify:auth-jwt": "node scripts/verify-auth-jwt.mjs",
+    "verify:cred-manager": "node scripts/verify-cred-manager.mjs",
     "rotate:remote": "node scripts/rotate-remote-credentials.mjs",
+    "rotate:remote-live": "node scripts/remote-rotate-live.mjs",
     "verify:remote-security": "node scripts/verify-remote-security.mjs",
     "deploy": "wrangler deploy"
   },

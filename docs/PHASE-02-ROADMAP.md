@@ -1,6 +1,6 @@
 # Waterfall 3.0 · Phase 02 Roadmap（02A–02D）
 
-**Status:** **PROPOSAL — awaiting review**（本文档仅方案，**不实施**）  
+**Status:** **APPROVED**（§6 已锁定；仅启动 02A 实施）  
 **Basis:** PR #2 / `docs/CONNECTIVITY-SPIKE.md` · PR #3 / `docs/PHASE-01B-ACCEPTANCE.md`  
 **SoT:** Cloudflare Workers + D1（Preview：`waterfall-v3-preview`）  
 **Constraint:** 不改 v2.5 / `kanban.muki.work`；不升级付费；不建完整 Dashboard；**不扩大 GPT scopes**
@@ -185,34 +185,32 @@ UI 列表列：身份（name/id）、权限（scopes）、创建时间、最近�
 | D2 | 只读 token：一切写路径 `403 forbidden_scope` |
 | D3 | OpenAPI 标明只读安全说明；无示例真实 token |
 | D4 | 与 02A 权限矩阵一致；无 scope 漂移 |
+| D5 | **至少一次真实 GPT 客户端接入验证**；平台能力不足则标 **BLOCKED**，不得以接口模拟冒充 |
 
 ---
 
-## 6. 待审阅决策（请拍板后再开发 02A）
+## 6. 已锁定决策
 
-| ID | 问题 | 建议默认 |
-|----|------|----------|
-| D-1 | Rotate 是**同 id 换 hash**还是 revoke+新 id？ | **同 id 换 hash**（审计连续；旧明文立即失效） |
-| D-2 | 生产管理 API 是否**拒绝** `OWNER_DEV_TOKEN`？ | Preview：**允许** bootstrap；验收清单要求 Access 路径至少跑通一次 |
-| D-3 | Console 技术选型：Worker 内嵌 HTML vs 极小静态资产 | **Worker 内嵌单页**（零新托管） |
-| D-4 | 旧 live id（`agent_*_live`）是 rotate 还是 revoke 后新建？ | **rotate 同 id**，减少下游配置改名 |
-| D-5 | 02B MCP 认证：仅 Bearer vs 上 OAuth | **先 Bearer**（与现 Agent 模型一致）；OAuth 另评 |
-| D-6 | 02C 是否包含 Owner「待审批」迷你列表？ | **可选**；不阻塞 02C 核心 Agent loop |
+| ID | 决策 |
+|----|------|
+| D-1 | 日常 rotate：**同 id 换 hash** |
+| D-2 | `OWNER_DEV_TOKEN` **仅限本地**；远程管理面只允许 Access Owner（`auth === cloudflare_access`） |
+| D-3 | Worker **内嵌单页** `/owner` |
+| D-4 | 遗失的旧 live：**撤销后新建**（保留 revoked 行）；不复用旧 id |
+| D-5 | 02B MCP：**先 Bearer** |
+| D-6 | 02C：**允许**极简待审批列表 |
+
+补充：凭证 API → `/owner/api/credentials*`；CSRF + `no-store`；reserved scopes 禁止签发；遗失旧 token 不虚报请求级 PASS。
 
 ---
 
-## 7. 建议实施顺序（批准后）
+## 7. 实施顺序
 
 ```
-Review 本文档
-  → 拍板 §6
-  → 02A 实现 + 远程作废/重签 + PHASEANCE
-  → 02B MCP
-  → 02C Agent loop 硬化
-  → 02D GPT 只读桥
+§6 锁定 → 仅 02A（本轮）→ 02B/02C/02D 另开
 ```
 
-每子阶段：独立 PR · 独立验收短文 · 不提交任何 plaintext token。
+每子阶段：独立 PR · 独立验收短文 · 不提交 plaintext token。
 
 ---
 
@@ -220,18 +218,17 @@ Review 本文档
 
 | 风险 | 缓解 |
 |------|------|
-| 签发明文再次只落在临时 VM | Console 一次展示 + 强制 Owner 存密码管理器；Agent **不**代写 gitignored 明文文件到共享盘（可选：Owner 本机下载提示） |
-| Access 未覆盖 `/owner` UI 资产 | 与现网关 path 对齐；文档写清 hostname+path |
-| Agent 误调管理 API | authz `owner_only` + 负向测试 |
-| 日志泄漏 | mint/rotate 响应体不入 `console.log`；verify 只 assert status/id/scopes |
+| `/v1` 未被 Access 覆盖 | 管理 API 仅 `/owner/api/*` |
+| 远程误用 DEV token | Access 已配置时拒绝 `owner_dev_token` |
+| CSRF / 缓存泄漏 | `X-Waterfall-Owner` + Origin；`Cache-Control: no-store` |
+| 签发明文落临时 VM | Console 一次展示 + 密码管理器 |
 
 ---
 
-## 9. 审阅结论栏（供人类填写）
+## 9. 审阅结论
 
-- [ ] 批准 02A–02D 范围与边界  
-- [ ] 确认 §6 决策（或批注修改）  
-- [ ] 批准后启动 **仅 02A** 开发  
+- [x] 批准 02A–02D 范围与边界  
+- [x] §6 决策已锁定  
+- [x] 启动 **仅 02A**  
 
-**批准人 / 日期：** _______________
-
+**批准人 / 日期：** Muki · 2026-12-11
