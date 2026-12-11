@@ -11,8 +11,14 @@ import {
   addHandoff,
   requestApproval,
   decideApproval,
-  revokeCredential,
 } from './tasks.js';
+import {
+  listCredentials,
+  mintCredential,
+  rotateCredential,
+  revokeCredential,
+} from './credentials.js';
+import { ownerConsoleHtml } from './owner-console.js';
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -22,6 +28,16 @@ function json(data, status = 200) {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Headers': 'Authorization, Content-Type, Cf-Access-Jwt-Assertion',
       'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
+    },
+  });
+}
+
+function html(body, status = 200) {
+  return new Response(body, {
+    status,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
     },
   });
 }
@@ -75,11 +91,15 @@ export default {
     const url = new URL(request.url);
     const { pathname } = url;
 
+    if (request.method === 'GET' && (pathname === '/owner' || pathname === '/owner/')) {
+      return html(ownerConsoleHtml());
+    }
+
     if (request.method === 'GET' && pathname === '/health') {
       return json({
         status: 'ok',
         service: 'waterfall-v3-preview',
-        phase: '01B',
+        phase: '02A',
         sot: 'd1',
         kanban: STATUSES,
       });
@@ -89,6 +109,35 @@ export default {
       const { actor, error } = await withActor(env, request, null);
       if (error) return error;
       return json({ actor });
+    }
+
+    if (request.method === 'GET' && pathname === '/v1/credentials') {
+      const { actor, error } = await withActor(env, request, null);
+      if (error) return error;
+      const result = await listCredentials(env.DB, actor);
+      return json(result, result.ok ? 200 : result.code);
+    }
+
+    if (request.method === 'POST' && pathname === '/v1/credentials') {
+      const { actor, error } = await withActor(env, request, null);
+      if (error) return error;
+      const body = (await readJson(request)) || {};
+      const result = await mintCredential(env.DB, actor, body);
+      return json(result, result.ok ? 200 : result.code);
+    }
+
+    const credAction = pathname.match(/^\/v1\/credentials\/([^/]+)\/(rotate|revoke)$/);
+    if (credAction && request.method === 'POST') {
+      const { actor, error } = await withActor(env, request, null);
+      if (error) return error;
+      const id = decodeURIComponent(credAction[1]);
+      if (credAction[2] === 'revoke') {
+        const result = await revokeCredential(env.DB, id, actor);
+        return json(result, result.ok ? 200 : result.code);
+      }
+      const body = (await readJson(request)) || {};
+      const result = await rotateCredential(env.DB, actor, id, body);
+      return json(result, result.ok ? 200 : result.code);
     }
 
     if (request.method === 'GET' && pathname === '/v1/tasks') {
@@ -101,7 +150,6 @@ export default {
       return json({ tasks });
     }
 
-    // /v1/tasks/:id/claim/renew
     const renewMatch = pathname.match(/^\/v1\/tasks\/([^/]+)\/claim\/renew$/);
     if (renewMatch && request.method === 'POST') {
       const taskId = decodeURIComponent(renewMatch[1]);
@@ -194,14 +242,6 @@ export default {
       return json(result, result.ok ? 200 : result.code);
     }
 
-    const revokeMatch = pathname.match(/^\/v1\/credentials\/([^/]+)\/revoke$/);
-    if (revokeMatch && request.method === 'POST') {
-      const { actor, error } = await withActor(env, request, null);
-      if (error) return error;
-      const result = await revokeCredential(env.DB, decodeURIComponent(revokeMatch[1]), actor);
-      return json(result, result.ok ? 200 : result.code);
-    }
-
     if (request.method === 'GET' && pathname === '/v1/openapi.json') {
       return json(openApiStub(url.origin));
     }
@@ -215,11 +255,22 @@ function openApiStub(origin) {
     openapi: '3.1.0',
     info: {
       title: 'Waterfall 3.0 Preview API',
-      version: '0.1.0',
-      description: 'Phase 01B D1-backed REST. GPT scopes this phase: read-only. Reserved: planning:write, review:write.',
+      version: '0.2.0',
+      description:
+        'Phase 02A: Owner credential management + D1 REST. GPT scopes remain read-only. Reserved: planning:write, review:write.',
     },
     servers: [{ url: origin }],
     paths: {
+      '/v1/credentials': {
+        get: { operationId: 'listCredentials', responses: { '200': { description: 'OK' } } },
+        post: { operationId: 'mintCredential', responses: { '200': { description: 'OK once with token' } } },
+      },
+      '/v1/credentials/{id}/rotate': {
+        post: { operationId: 'rotateCredential', responses: { '200': { description: 'OK once with token' } } },
+      },
+      '/v1/credentials/{id}/revoke': {
+        post: { operationId: 'revokeCredential', responses: { '200': { description: 'OK' } } },
+      },
       '/v1/tasks': { get: { operationId: 'listTasks', responses: { '200': { description: 'OK' } } } },
       '/v1/tasks/{taskId}/context': {
         get: { operationId: 'getTaskContext', responses: { '200': { description: 'OK' } } },

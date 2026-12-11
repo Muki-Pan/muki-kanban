@@ -423,12 +423,5 @@ export async function decideApproval(db, approvalId, actor, decision, note) {
   return { ok: true, approval: freshApproval, task };
 }
 
-export async function revokeCredential(db, credentialId, actor) {
-  if (actor.kind !== 'owner') return { ok: false, code: 403, error: 'owner_only' };
-  const row = await db.prepare(`SELECT * FROM agent_credentials WHERE id = ?`).bind(credentialId).first();
-  if (!row) return { ok: false, code: 404, error: 'credential_not_found' };
-  if (row.revoked_at) return { ok: false, code: 409, error: 'already_revoked' };
-  const at = nowIso();
-  await db.prepare(`UPDATE agent_credentials SET revoked_at = ? WHERE id = ?`).bind(at, credentialId).run();
-  return { ok: true, id: credentialId, revokedAt: at };
-}
+/** @deprecated use credentials.js — re-exported for callers still importing from tasks */
+export { revokeCredential } from './credentials.js';

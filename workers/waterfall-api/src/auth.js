@@ -21,6 +21,15 @@ function bearer(request) {
   return m ? m[1].trim() : null;
 }
 
+/** Access JWT from gateway header, or CF_Authorization cookie (Owner Console on unprotected /v1 paths). */
+function accessJwtFromRequest(request) {
+  const header = request.headers.get('Cf-Access-Jwt-Assertion');
+  if (header) return header;
+  const cookie = request.headers.get('Cookie') || '';
+  const m = /(?:^|;\s*)CF_Authorization=([^;]+)/.exec(cookie);
+  return m ? decodeURIComponent(m[1].trim()) : null;
+}
+
 function hasScope(actor, scope) {
   if (!actor) return false;
   if (actor.scopes.includes('*')) return true;
@@ -50,14 +59,14 @@ function decodeJwtJson(part) {
  * Invalid Access JWT never grants owner. Request may still authenticate via Agent Bearer.
  */
 export async function resolveActor(env, db, request, deps = {}) {
-  const accessJwt = request.headers.get('Cf-Access-Jwt-Assertion');
+  const accessJwt = accessJwtFromRequest(request);
   if (accessJwt) {
     if (env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD) {
       const owner = await verifyAccessJwt(env, accessJwt, deps);
       if (owner) return owner;
       // Fail-closed for Access: do not treat as owner. Fall through to Agent Bearer only.
     }
-    // Access header present but Access not configured → ignore header, try Bearer.
+    // Access present but Access not configured → ignore, try Bearer.
   }
 
   const token = bearer(request);
