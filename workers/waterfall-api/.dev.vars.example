@@ -1,0 +1,7 @@
+# Local / preview secrets — copy to .dev.vars (gitignored). Never commit real values.
+OWNER_DEV_TOKEN=wf_owner_dev_replace_me
+# Optional Cloudflare Access JWT validation (preview):
+# ACCESS_TEAM_DOMAIN=your-team.cloudflareaccess.com
+# ACCESS_AUD=access-application-aud
+CLAIM_LEASE_SECONDS=3600
+AGENT_BRIEF_MAX_CHARS=1800

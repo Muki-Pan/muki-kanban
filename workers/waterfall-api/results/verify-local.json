@@ -1,0 +1,448 @@
+{
+  "ok": true,
+  "verifiedCount": 21,
+  "failedCount": 0,
+  "verified": [
+    {
+      "name": "health.d1",
+      "detail": {
+        "status": "ok",
+        "service": "waterfall-v3-preview",
+        "phase": "01B",
+        "sot": "d1",
+        "kanban": [
+          "Backlog",
+          "Ready",
+          "In Progress",
+          "Review",
+          "Done"
+        ]
+      }
+    },
+    {
+      "name": "auth.agent",
+      "detail": {
+        "actor": {
+          "kind": "agent",
+          "id": "agent_cursor",
+          "name": "Cursor Worker",
+          "scopes": [
+            "tasks:read",
+            "tasks:claim",
+            "tasks:update",
+            "evidence:write",
+            "handoff:write",
+            "approvals:request"
+          ],
+          "auth": "agent_credential"
+        }
+      }
+    },
+    {
+      "name": "claim.concurrent_one_winner",
+      "detail": {
+        "statuses": "200,409",
+        "a": {
+          "ok": true,
+          "task": {
+            "id": "task_impl_claim",
+            "projectId": "proj_waterfall_v3",
+            "phaseId": "phase_01b",
+            "title": "Atomic claim on D1",
+            "body": "Prove conditional UPDATE prevents double claim.",
+            "status": "In Progress",
+            "priority": "P0",
+            "blocked": false,
+            "blockedReason": null,
+            "claimHolder": "agent_cursor",
+            "claimVersion": 1,
+            "claimExpiresAt": "2026-12-11T13:48:11.201Z",
+            "risk": "normal",
+            "githubIssueId": null,
+            "acceptance": [
+              "second claim returns 409",
+              "claim lease recoverable after expiry"
+            ],
+            "requirements": [
+              "Use D1 conditional UPDATE",
+              "Do not allow update without active claim"
+            ],
+            "createdAt": "2026-12-11T00:00:00.000Z",
+            "updatedAt": "2026-12-11T12:48:11.201Z"
+          }
+        },
+        "b": {
+          "ok": false,
+          "code": 409,
+          "error": "already_claimed",
+          "claimHolder": "agent_cursor",
+          "claimVersion": 1,
+          "claimExpiresAt": "2026-12-11T13:48:11.201Z"
+        }
+      }
+    },
+    {
+      "name": "update.strict_holder",
+      "detail": {
+        "ok": false,
+        "code": 403,
+        "error": "not_claim_holder"
+      }
+    },
+    {
+      "name": "evidence.write",
+      "detail": {
+        "ok": true,
+        "evidence": {
+          "id": "evd_1a85bff3925b4b5f",
+          "task_id": "task_impl_claim",
+          "kind": "test",
+          "summary": "concurrent claim verified on local D1",
+          "uri": null,
+          "created_by": "agent_cursor",
+          "created_at": "2026-12-11T12:48:11.225Z"
+        }
+      }
+    },
+    {
+      "name": "handoff.release",
+      "detail": {
+        "ok": true,
+        "handoff": {
+          "id": "hnd_52eaf0d946674ff4",
+          "task_id": "task_impl_claim",
+          "from_actor": "agent_cursor",
+          "to_actor": "agent_codex",
+          "context_json": "{\"done\":[\"claimed atomically\"],\"next\":[\"lease test\"],\"risks\":[]}",
+          "created_at": "2026-12-11T12:48:11.234Z"
+        },
+        "task": {
+          "id": "task_impl_claim",
+          "projectId": "proj_waterfall_v3",
+          "phaseId": "phase_01b",
+          "title": "Atomic claim on D1",
+          "body": "Prove conditional UPDATE prevents double claim.",
+          "status": "Ready",
+          "priority": "P0",
+          "blocked": false,
+          "blockedReason": null,
+          "claimHolder": null,
+          "claimVersion": 1,
+          "claimExpiresAt": null,
+          "risk": "normal",
+          "githubIssueId": null,
+          "acceptance": [
+            "second claim returns 409",
+            "claim lease recoverable after expiry"
+          ],
+          "requirements": [
+            "Use D1 conditional UPDATE",
+            "Do not allow update without active claim"
+          ],
+          "createdAt": "2026-12-11T00:00:00.000Z",
+          "updatedAt": "2026-12-11T12:48:11.235Z"
+        }
+      }
+    },
+    {
+      "name": "brief.requirements_and_budget",
+      "detail": {
+        "len": 632,
+        "requirements": [
+          "Use D1 conditional UPDATE",
+          "Do not allow update without active claim",
+          "second claim returns 409",
+          "claim lease recoverable after expiry"
+        ]
+      }
+    },
+    {
+      "name": "persistence.evidence_in_d1",
+      "detail": [
+        {
+          "kind": "test",
+          "summary": "concurrent claim verified on local D1",
+          "uri": null
+        }
+      ]
+    },
+    {
+      "name": "gpt.readonly_no_claim",
+      "detail": {
+        "error": "forbidden_scope",
+        "required": "tasks:claim"
+      }
+    },
+    {
+      "name": "gpt.readonly_list",
+      "detail": {
+        "n": 2
+      }
+    },
+    {
+      "name": "approval.request",
+      "detail": {
+        "ok": true,
+        "approval": {
+          "id": "apr_2b080e2321ad4408",
+          "subject_type": "task",
+          "subject_id": "task_risky_migrate",
+          "status": "pending",
+          "requested_by": "agent_cursor",
+          "decided_by": null,
+          "note": "need human",
+          "created_at": "2026-12-11T12:48:11.275Z",
+          "decided_at": null
+        },
+        "task": {
+          "id": "task_risky_migrate",
+          "projectId": "proj_waterfall_v3",
+          "phaseId": "phase_01b",
+          "title": "High-risk approval gate",
+          "body": "Agents request approval; cannot self-approve or bypass via PATCH.",
+          "status": "Review",
+          "priority": "P0",
+          "blocked": true,
+          "blockedReason": "awaiting human approval",
+          "claimHolder": null,
+          "claimVersion": 0,
+          "claimExpiresAt": null,
+          "risk": "high",
+          "githubIssueId": null,
+          "acceptance": [
+            "agent approve 403",
+            "PATCH status while pending 403",
+            "owner approve clears lock"
+          ],
+          "requirements": [
+            "Human-only approve",
+            "No status mutation under approval lock"
+          ],
+          "createdAt": "2026-12-11T00:00:00.000Z",
+          "updatedAt": "2026-12-11T12:48:11.276Z"
+        }
+      }
+    },
+    {
+      "name": "approval.blocks_claim",
+      "detail": {
+        "ok": false,
+        "code": 409,
+        "error": "task_blocked"
+      }
+    },
+    {
+      "name": "approval.lock_setup",
+      "detail": {
+        "ok": true,
+        "approval": {
+          "id": "apr_b4b8f7216a584cb0",
+          "subject_type": "task",
+          "subject_id": "task_handoff_pack",
+          "status": "pending",
+          "requested_by": "agent_cursor",
+          "decided_by": null,
+          "note": "lock test",
+          "created_at": "2026-12-11T12:48:11.298Z",
+          "decided_at": null
+        },
+        "task": {
+          "id": "task_handoff_pack",
+          "projectId": "proj_waterfall_v3",
+          "phaseId": "phase_01b",
+          "title": "Handoff + evidence persistence",
+          "body": "Persist handoff and evidence; second agent reads agentBrief.",
+          "status": "In Progress",
+          "priority": "P1",
+          "blocked": true,
+          "blockedReason": "awaiting human approval",
+          "claimHolder": "agent_cursor",
+          "claimVersion": 1,
+          "claimExpiresAt": "2026-12-11T13:48:11.289Z",
+          "risk": "normal",
+          "githubIssueId": null,
+          "acceptance": [
+            "handoff readable after restart of worker process (same D1)",
+            "evidence listed in brief"
+          ],
+          "requirements": [
+            "Release claim on handoff",
+            "Keep agentBrief under char budget with requirements"
+          ],
+          "createdAt": "2026-12-11T00:00:00.000Z",
+          "updatedAt": "2026-12-11T12:48:11.299Z"
+        }
+      }
+    },
+    {
+      "name": "approval.lock_blocks_update",
+      "detail": {
+        "ok": false,
+        "code": 403,
+        "error": "approval_lock_active"
+      }
+    },
+    {
+      "name": "approval.agent_forbidden",
+      "detail": {
+        "ok": false,
+        "code": 403,
+        "error": "agent_cannot_approve"
+      }
+    },
+    {
+      "name": "approval.owner_ok",
+      "detail": {
+        "ok": true,
+        "approval": {
+          "id": "apr_2b080e2321ad4408",
+          "subject_type": "task",
+          "subject_id": "task_risky_migrate",
+          "status": "approved",
+          "requested_by": "agent_cursor",
+          "decided_by": "user_owner",
+          "note": "ok",
+          "created_at": "2026-12-11T12:48:11.275Z",
+          "decided_at": "2026-12-11T12:48:11.316Z"
+        },
+        "task": {
+          "id": "task_risky_migrate",
+          "projectId": "proj_waterfall_v3",
+          "phaseId": "phase_01b",
+          "title": "High-risk approval gate",
+          "body": "Agents request approval; cannot self-approve or bypass via PATCH.",
+          "status": "Review",
+          "priority": "P0",
+          "blocked": false,
+          "blockedReason": null,
+          "claimHolder": null,
+          "claimVersion": 0,
+          "claimExpiresAt": null,
+          "risk": "high",
+          "githubIssueId": null,
+          "acceptance": [
+            "agent approve 403",
+            "PATCH status while pending 403",
+            "owner approve clears lock"
+          ],
+          "requirements": [
+            "Human-only approve",
+            "No status mutation under approval lock"
+          ],
+          "createdAt": "2026-12-11T00:00:00.000Z",
+          "updatedAt": "2026-12-11T12:48:11.316Z"
+        }
+      }
+    },
+    {
+      "name": "lease.claim",
+      "detail": {
+        "ok": true,
+        "task": {
+          "id": "task_lease_recovery",
+          "projectId": "proj_waterfall_v3",
+          "phaseId": "phase_01b",
+          "title": "Claim lease expiry recovery",
+          "body": "Expired claim can be taken by another agent.",
+          "status": "In Progress",
+          "priority": "P2",
+          "blocked": false,
+          "blockedReason": null,
+          "claimHolder": "agent_cursor",
+          "claimVersion": 1,
+          "claimExpiresAt": "2026-12-11T13:48:11.325Z",
+          "risk": "normal",
+          "githubIssueId": null,
+          "acceptance": [
+            "expired claim reclaimable"
+          ],
+          "requirements": [
+            "claim_expires_at enforced"
+          ],
+          "createdAt": "2026-12-11T00:00:00.000Z",
+          "updatedAt": "2026-12-11T12:48:11.325Z"
+        }
+      }
+    },
+    {
+      "name": "lease.expired_reclaim",
+      "detail": {
+        "ok": true,
+        "task": {
+          "id": "task_lease_recovery",
+          "projectId": "proj_waterfall_v3",
+          "phaseId": "phase_01b",
+          "title": "Claim lease expiry recovery",
+          "body": "Expired claim can be taken by another agent.",
+          "status": "In Progress",
+          "priority": "P2",
+          "blocked": false,
+          "blockedReason": null,
+          "claimHolder": "agent_codex",
+          "claimVersion": 2,
+          "claimExpiresAt": "2026-12-11T13:48:13.531Z",
+          "risk": "normal",
+          "githubIssueId": null,
+          "acceptance": [
+            "expired claim reclaimable"
+          ],
+          "requirements": [
+            "claim_expires_at enforced"
+          ],
+          "createdAt": "2026-12-11T00:00:00.000Z",
+          "updatedAt": "2026-12-11T12:48:13.531Z"
+        }
+      }
+    },
+    {
+      "name": "lease.renew",
+      "detail": {
+        "ok": true,
+        "task": {
+          "id": "task_lease_recovery",
+          "projectId": "proj_waterfall_v3",
+          "phaseId": "phase_01b",
+          "title": "Claim lease expiry recovery",
+          "body": "Expired claim can be taken by another agent.",
+          "status": "In Progress",
+          "priority": "P2",
+          "blocked": false,
+          "blockedReason": null,
+          "claimHolder": "agent_codex",
+          "claimVersion": 2,
+          "claimExpiresAt": "2026-12-11T13:48:13.540Z",
+          "risk": "normal",
+          "githubIssueId": null,
+          "acceptance": [
+            "expired claim reclaimable"
+          ],
+          "requirements": [
+            "claim_expires_at enforced"
+          ],
+          "createdAt": "2026-12-11T00:00:00.000Z",
+          "updatedAt": "2026-12-11T12:48:13.540Z"
+        }
+      }
+    },
+    {
+      "name": "credential.revoke",
+      "detail": {
+        "ok": true,
+        "id": "agent_gpt",
+        "revokedAt": "2026-12-11T12:48:13.547Z"
+      }
+    },
+    {
+      "name": "credential.revoked_denied",
+      "detail": {
+        "error": "credential_revoked"
+      }
+    }
+  ],
+  "failed": [],
+  "notes": [
+    "Local D1 via wrangler --local only; remote D1/Worker deploy requires Cloudflare auth token.",
+    "Cloudflare Access wiring is code-ready (ACCESS_TEAM_DOMAIN + ACCESS_AUD) but application creation is a human dashboard step."
+  ],
+  "finishedAt": "2026-12-11T12:48:13.554Z"
+}

@@ -1,0 +1,59 @@
+{
+  "ok": true,
+  "verifiedCount": 12,
+  "failedCount": 0,
+  "verified": [
+    {
+      "name": "jwt.valid_owner",
+      "detail": {
+        "kind": "owner",
+        "id": "access_user-sub-1",
+        "name": "owner@example.com",
+        "email": "owner@example.com",
+        "scopes": [
+          "*"
+        ],
+        "auth": "cloudflare_access"
+      }
+    },
+    {
+      "name": "jwt.jwks_fetch_throws",
+      "detail": null
+    },
+    {
+      "name": "jwt.jwks_http_error",
+      "detail": null
+    },
+    {
+      "name": "jwt.jwks_empty_keys",
+      "detail": null
+    },
+    {
+      "name": "jwt.kid_mismatch_no_fallback",
+      "detail": null
+    },
+    {
+      "name": "jwt.bad_iss"
+    },
+    {
+      "name": "jwt.bad_aud"
+    },
+    {
+      "name": "jwt.expired"
+    },
+    {
+      "name": "jwt.missing_exp"
+    },
+    {
+      "name": "jwt.missing_identity"
+    },
+    {
+      "name": "jwt.bad_signature"
+    },
+    {
+      "name": "jwt.access_unconfigured"
+    }
+  ],
+  "failed": [],
+  "finishedAt": "2026-12-11T12:49:41.453Z"
+}

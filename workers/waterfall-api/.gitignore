@@ -1,0 +1,6 @@
+.dev.vars
+.wrangler/
+node_modules/
+dist/
+results/remote-agent-tokens.json
+results/security-*.json

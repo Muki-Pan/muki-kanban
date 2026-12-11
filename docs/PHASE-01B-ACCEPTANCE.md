@@ -1,0 +1,63 @@
+# Waterfall 3.0 · Phase 01B Acceptance — Data Foundation
+
+**Status:** **PASS (local D1)** · **PASS (JWT fail-closed unit)** · **PASS (remote rotate + redeploy + security suite)** · **BLOCKED (Access bind — human)**  
+**Basis:** PR #2 / `docs/CONNECTIVITY-SPIKE.md`  
+**Code:** `workers/waterfall-api/`  
+**Preview:** https://waterfall-v3-preview.ezelxixineight.workers.dev  
+**Evidence:** `results/verify-local.json` (21/21) · `results/verify-auth-jwt.json` (12/12) · `results/verify-remote-security.json` (10/10)
+
+---
+
+## P0 security (this update)
+
+| Item | Status |
+|------|--------|
+| Access JWT fail-closed (sig + iss + aud + exp + identity; JWKS fail/no kid → deny) | **PASS** (unit) — `src/auth.js` |
+| Fixture credentials removed from shared `seeds/seed.sql`; local-only `seed.local-credentials.sql` | **PASS** (code) |
+| Remote revoke fixtures + random live credentials + redeploy | **PASS** — same D1/Worker only; live plaintext in gitignored `results/remote-agent-tokens.json` |
+| Negative remote security suite | **PASS** 10/10 — `npm run verify:remote-security` |
+| Access path vs Agent Bearer non-blocking | **PASS** — junk Access JWT does not grant owner; valid Agent Bearer still authenticates |
+
+---
+
+## Auth path contract (Access ⨯ Agent)
+
+1. If `Cf-Access-Jwt-Assertion` present **and** `ACCESS_TEAM_DOMAIN`+`ACCESS_AUD` set → verify fail-closed; success ⇒ owner.  
+2. Failure / missing Access config → **do not** grant owner; continue to Bearer.  
+3. Bearer: `OWNER_DEV_TOKEN` (owner) or agent token hash lookup.  
+4. Therefore configuring Access does not disable Agent API; Agent API does not require Access.
+
+---
+
+## Verification matrix (cumulative)
+
+| Check | Result |
+|-------|--------|
+| Local D1 suite | **PASS** 21/21 |
+| JWT unit negatives (JWKS down, kid miss, bad iss/aud/exp/sig, no identity) | **PASS** 12/12 |
+| Remote fixture tokens rejected after rotation | **PASS** (3 fixtures → 401) |
+| Remote live agent auth + GPT readonly | **PASS** |
+| Junk Access header does not block Agent Bearer | **PASS** |
+| Redeploy same Preview Worker+D1 (no new CF resources) | **PASS** |
+| Cloudflare Access app bind | **BLOCKED** (human) |
+
+---
+
+## Preview URL
+
+**https://waterfall-v3-preview.ezelxixineight.workers.dev**
+
+---
+
+## Human actions remaining
+
+1. Create Cloudflare Access for `waterfall-v3-preview.ezelxixineight.workers.dev`; set Worker secrets `ACCESS_TEAM_DOMAIN` + `ACCESS_AUD`.  
+2. Optionally rotate `OWNER_DEV_TOKEN` after Access JWT owner path works.  
+3. Keep v2.5 / `kanban.muki.work` untouched; stay on free plan.  
+4. Live agent tokens: only from gitignored `results/remote-agent-tokens.json` on a token-capable session (never commit / paste into chat).
+
+---
+
+## Out of scope (kept)
+
+No v2.5 code changes · no history import · no full UI · no paid/extra CF resources · no secrets in git.
