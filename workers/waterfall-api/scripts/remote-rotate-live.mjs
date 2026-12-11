@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 /**
- * Phase 02A D-4 — revoke lost live ids (keep audit rows) and mint NEW successor ids.
+ * Phase 02A D-4 — revoke lost live ids then mint NEW successor ids.
+ * Uses independent revoke + mint calls (no batch reissue-lost).
  *
- * Remote Preview with ACCESS_* configured: requires Cloudflare Access Owner JWT
- * (CF_Access JWT / service token), NOT OWNER_DEV_TOKEN (D-2).
- *
- * Local / Access-unset: OWNER_DEV_TOKEN allowed.
+ * Remote: requires CF_ACCESS_JWT (Access Owner). OWNER_DEV_TOKEN is rejected remotely.
+ * Local: WATERFALL_ENV=local + OWNER_DEV_TOKEN.
  *
  * Writes plaintext once to gitignored results/remote-agent-tokens.json.
  * Never logs full tokens.
@@ -43,11 +42,8 @@ const SPECS = [
 function authHeaders(mutating) {
   const h = { 'Content-Type': 'application/json' };
   if (mutating) h['X-Waterfall-Owner'] = '1';
-  if (ACCESS_JWT) {
-    h['Cf-Access-Jwt-Assertion'] = ACCESS_JWT;
-  } else if (OWNER) {
-    h.Authorization = `Bearer ${OWNER}`;
-  }
+  if (ACCESS_JWT) h['Cf-Access-Jwt-Assertion'] = ACCESS_JWT;
+  else if (OWNER) h.Authorization = `Bearer ${OWNER}`;
   return h;
 }
 
@@ -63,42 +59,49 @@ async function api(method, p, body) {
 
 async function main() {
   if (!ACCESS_JWT && !OWNER) {
-    console.error(
-      JSON.stringify({
-        ok: false,
-        error: 'auth_missing',
-        hint: 'Set CF_ACCESS_JWT for remote (required when ACCESS_* configured) or OWNER_DEV_TOKEN for local-only.',
-      })
-    );
+    console.error(JSON.stringify({ ok: false, error: 'auth_missing', hint: 'CF_ACCESS_JWT required on remote' }));
     process.exit(2);
   }
 
-  const r = await api('POST', '/owner/api/credentials/reissue-lost', { specs: SPECS });
-  if (r.status === 403 && r.data?.error === 'access_owner_required') {
-    console.error(
-      JSON.stringify({
-        ok: false,
-        blocked: 'access_owner_required',
-        note: 'Remote management rejects OWNER_DEV_TOKEN when Access is configured. Use Access Owner JWT via /owner Console or CF_ACCESS_JWT.',
-      })
-    );
-    process.exit(3);
-  }
-  if (r.status !== 200 || !r.data?.ok) {
-    console.error(JSON.stringify({ ok: false, status: r.status, error: r.data?.error || r.data }));
-    process.exit(1);
-  }
+  const revoked = [];
+  const agents = [];
 
-  const agents = (r.data.minted || []).map((m) => ({
-    id: m.credential.id,
-    name: m.credential.name,
-    scopes: m.credential.scopes,
-    replaces: m.replaces,
-    token: m.token,
-  }));
+  for (const spec of SPECS) {
+    const rev = await api('POST', `/owner/api/credentials/${encodeURIComponent(spec.revokeId)}/revoke`, {});
+    if (rev.status === 403 && rev.data?.error === 'access_owner_required') {
+      console.error(JSON.stringify({ ok: false, blocked: 'access_owner_required', id: spec.revokeId }));
+      process.exit(3);
+    }
+    if (rev.status === 200 || (rev.status === 409 && rev.data?.error === 'already_revoked')) {
+      revoked.push({ id: spec.revokeId, status: rev.status, error: rev.data?.error || null });
+      console.log(JSON.stringify({ revoked: spec.revokeId, status: rev.status }));
+    } else if (rev.status === 404) {
+      revoked.push({ id: spec.revokeId, missing: true });
+      console.log(JSON.stringify({ revoked: spec.revokeId, missing: true }));
+    } else {
+      console.error(JSON.stringify({ ok: false, step: 'revoke', id: spec.revokeId, status: rev.status, error: rev.data?.error }));
+      process.exit(1);
+    }
 
-  for (const a of agents) {
-    console.log(JSON.stringify({ minted: a.id, replaces: a.replaces, hasToken: true }));
+    const mint = await api('POST', '/owner/api/credentials', {
+      id: spec.newId,
+      name: spec.name,
+      template: spec.template,
+    });
+    if (mint.status !== 200 || !mint.data?.token) {
+      console.error(
+        JSON.stringify({ ok: false, step: 'mint', id: spec.newId, status: mint.status, error: mint.data?.error })
+      );
+      process.exit(1);
+    }
+    agents.push({
+      id: spec.newId,
+      name: spec.name,
+      scopes: mint.data.credential?.scopes,
+      replaces: spec.revokeId,
+      token: mint.data.token,
+    });
+    console.log(JSON.stringify({ minted: spec.newId, replaces: spec.revokeId, hasToken: true }));
   }
 
   const outDir = path.join(root, 'results');
@@ -109,8 +112,8 @@ async function main() {
       {
         rotatedAt: new Date().toISOString(),
         base: BASE,
-        policy: 'D-4 revoke-then-new-id',
-        revoked: r.data.revoked,
+        policy: 'D-4 independent revoke then mint',
+        revoked,
         agents,
       },
       null,
@@ -122,9 +125,8 @@ async function main() {
     JSON.stringify({
       ok: true,
       tokensFile: 'results/remote-agent-tokens.json',
-      revokedCount: (r.data.revoked || []).length,
+      revokedCount: revoked.length,
       mintedCount: agents.length,
-      note: 'Store tokens in a password manager; file is gitignored. Old plaintext was not held in this script — verify old request only if you still have a copy.',
     })
   );
 }

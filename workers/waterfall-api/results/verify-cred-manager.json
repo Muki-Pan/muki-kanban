@@ -1,34 +1,36 @@
 {
   "ok": true,
-  "verifiedCount": 6,
+  "verifiedCount": 9,
   "failedCount": 0,
   "verified": [
     {
-      "name": "mgr.access_ok"
+      "name": "env.local_true"
     },
     {
-      "name": "mgr.remote_rejects_dev_token",
-      "detail": {
-        "ok": false,
-        "code": 403,
-        "error": "access_owner_required",
-        "requiredAuth": "cloudflare_access",
-        "got": "owner_dev_token"
-      }
+      "name": "env.preview_false"
+    },
+    {
+      "name": "env.missing_false"
+    },
+    {
+      "name": "mgr.remote_access_ok"
+    },
+    {
+      "name": "mgr.remote_rejects_dev_even_without_access_vars"
+    },
+    {
+      "name": "mgr.remote_default_rejects_dev"
     },
     {
       "name": "mgr.local_dev_ok"
     },
     {
-      "name": "mgr.agent_denied"
-    },
-    {
       "name": "scopes.reserved_forbidden"
     },
     {
-      "name": "scopes.readonly_ok"
+      "name": "allowlist.parse"
     }
   ],
   "failed": [],
-  "finishedAt": "2026-12-11T14:02:36.779Z"
+  "finishedAt": "2026-12-11T14:13:10.230Z"
 }

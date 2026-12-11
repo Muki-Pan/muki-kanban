@@ -1,7 +1,9 @@
-# Local / preview secrets — copy to .dev.vars (gitignored). Never commit real values.
+# Local only — copy to .dev.vars (gitignored). Never set WATERFALL_ENV=local on remote.
+WATERFALL_ENV=local
 OWNER_DEV_TOKEN=wf_owner_dev_replace_me
-# Optional Cloudflare Access JWT validation (preview):
+# Required when testing Access JWT locally:
 # ACCESS_TEAM_DOMAIN=your-team.cloudflareaccess.com
 # ACCESS_AUD=access-application-aud
+# OWNER_EMAIL_ALLOWLIST=you@example.com
 CLAIM_LEASE_SECONDS=3600
 AGENT_BRIEF_MAX_CHARS=1800

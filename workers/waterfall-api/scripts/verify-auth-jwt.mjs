@@ -65,7 +65,11 @@ async function main() {
   const jwk = await jwkPublic(publicKey);
   const team = 'example.cloudflareaccess.com';
   const aud = 'aud-test-123';
-  const env = { ACCESS_TEAM_DOMAIN: team, ACCESS_AUD: aud };
+  const env = {
+    ACCESS_TEAM_DOMAIN: team,
+    ACCESS_AUD: aud,
+    OWNER_EMAIL_ALLOWLIST: 'owner@example.com',
+  };
   const now = Math.floor(Date.now() / 1000);
   const basePayload = {
     iss: `https://${team}`,
@@ -80,6 +84,19 @@ async function main() {
   // Positive
   const ok = await verifyAccessJwt(env, goodJwt, { fetch: mockFetch(jwk) });
   assert(ok?.kind === 'owner' && ok.auth === 'cloudflare_access', 'jwt.valid_owner', ok);
+
+  const noAllow = await verifyAccessJwt(
+    { ACCESS_TEAM_DOMAIN: team, ACCESS_AUD: aud },
+    goodJwt,
+    { fetch: mockFetch(jwk) }
+  );
+  assert(noAllow === null, 'jwt.allowlist_required', noAllow);
+
+  const outsider = await signJwt(privateKey, header, { ...basePayload, email: 'other@example.com' });
+  assert(
+    (await verifyAccessJwt(env, outsider, { fetch: mockFetch(jwk) })) === null,
+    'jwt.email_not_in_allowlist'
+  );
 
   // Fail-closed cases
   const noSig = await verifyAccessJwt(env, goodJwt, { fetch: mockFetch(jwk, { throwErr: true }) });
