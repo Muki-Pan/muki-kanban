@@ -66,6 +66,15 @@ async function prepareDb() {
     '--file=./seeds/seed.sql',
     '-y',
   ]);
+  await run('npx', [
+    'wrangler',
+    'd1',
+    'execute',
+    'waterfall-v3-preview',
+    '--local',
+    '--file=./seeds/seed.local-credentials.sql',
+    '-y',
+  ]);
 }
 
 function startDev() {

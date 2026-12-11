@@ -56,7 +56,7 @@
             "blockedReason": null,
             "claimHolder": "agent_cursor",
             "claimVersion": 1,
-            "claimExpiresAt": "2026-12-11T13:13:27.171Z",
+            "claimExpiresAt": "2026-12-11T13:48:11.201Z",
             "risk": "normal",
             "githubIssueId": null,
             "acceptance": [
@@ -68,7 +68,7 @@
               "Do not allow update without active claim"
             ],
             "createdAt": "2026-12-11T00:00:00.000Z",
-            "updatedAt": "2026-12-11T12:13:27.171Z"
+            "updatedAt": "2026-12-11T12:48:11.201Z"
           }
         },
         "b": {
@@ -77,7 +77,7 @@
           "error": "already_claimed",
           "claimHolder": "agent_cursor",
           "claimVersion": 1,
-          "claimExpiresAt": "2026-12-11T13:13:27.171Z"
+          "claimExpiresAt": "2026-12-11T13:48:11.201Z"
         }
       }
     },
@@ -94,13 +94,13 @@
       "detail": {
         "ok": true,
         "evidence": {
-          "id": "evd_c5c755eea1e74be2",
+          "id": "evd_1a85bff3925b4b5f",
           "task_id": "task_impl_claim",
           "kind": "test",
           "summary": "concurrent claim verified on local D1",
           "uri": null,
           "created_by": "agent_cursor",
-          "created_at": "2026-12-11T12:13:27.203Z"
+          "created_at": "2026-12-11T12:48:11.225Z"
         }
       }
     },
@@ -109,12 +109,12 @@
       "detail": {
         "ok": true,
         "handoff": {
-          "id": "hnd_6d6faa2f95e54597",
+          "id": "hnd_52eaf0d946674ff4",
           "task_id": "task_impl_claim",
           "from_actor": "agent_cursor",
           "to_actor": "agent_codex",
           "context_json": "{\"done\":[\"claimed atomically\"],\"next\":[\"lease test\"],\"risks\":[]}",
-          "created_at": "2026-12-11T12:13:27.215Z"
+          "created_at": "2026-12-11T12:48:11.234Z"
         },
         "task": {
           "id": "task_impl_claim",
@@ -140,7 +140,7 @@
             "Do not allow update without active claim"
           ],
           "createdAt": "2026-12-11T00:00:00.000Z",
-          "updatedAt": "2026-12-11T12:13:27.216Z"
+          "updatedAt": "2026-12-11T12:48:11.235Z"
         }
       }
     },
@@ -184,14 +184,14 @@
       "detail": {
         "ok": true,
         "approval": {
-          "id": "apr_900f7b5628824d40",
+          "id": "apr_2b080e2321ad4408",
           "subject_type": "task",
           "subject_id": "task_risky_migrate",
           "status": "pending",
           "requested_by": "agent_cursor",
           "decided_by": null,
           "note": "need human",
-          "created_at": "2026-12-11T12:13:27.261Z",
+          "created_at": "2026-12-11T12:48:11.275Z",
           "decided_at": null
         },
         "task": {
@@ -219,7 +219,7 @@
             "No status mutation under approval lock"
           ],
           "createdAt": "2026-12-11T00:00:00.000Z",
-          "updatedAt": "2026-12-11T12:13:27.262Z"
+          "updatedAt": "2026-12-11T12:48:11.276Z"
         }
       }
     },
@@ -236,14 +236,14 @@
       "detail": {
         "ok": true,
         "approval": {
-          "id": "apr_575f439a329d49c6",
+          "id": "apr_b4b8f7216a584cb0",
           "subject_type": "task",
           "subject_id": "task_handoff_pack",
           "status": "pending",
           "requested_by": "agent_cursor",
           "decided_by": null,
           "note": "lock test",
-          "created_at": "2026-12-11T12:13:27.286Z",
+          "created_at": "2026-12-11T12:48:11.298Z",
           "decided_at": null
         },
         "task": {
@@ -258,7 +258,7 @@
           "blockedReason": "awaiting human approval",
           "claimHolder": "agent_cursor",
           "claimVersion": 1,
-          "claimExpiresAt": "2026-12-11T13:13:27.277Z",
+          "claimExpiresAt": "2026-12-11T13:48:11.289Z",
           "risk": "normal",
           "githubIssueId": null,
           "acceptance": [
@@ -270,7 +270,7 @@
             "Keep agentBrief under char budget with requirements"
           ],
           "createdAt": "2026-12-11T00:00:00.000Z",
-          "updatedAt": "2026-12-11T12:13:27.287Z"
+          "updatedAt": "2026-12-11T12:48:11.299Z"
         }
       }
     },
@@ -295,15 +295,15 @@
       "detail": {
         "ok": true,
         "approval": {
-          "id": "apr_900f7b5628824d40",
+          "id": "apr_2b080e2321ad4408",
           "subject_type": "task",
           "subject_id": "task_risky_migrate",
           "status": "approved",
           "requested_by": "agent_cursor",
           "decided_by": "user_owner",
           "note": "ok",
-          "created_at": "2026-12-11T12:13:27.261Z",
-          "decided_at": "2026-12-11T12:13:27.306Z"
+          "created_at": "2026-12-11T12:48:11.275Z",
+          "decided_at": "2026-12-11T12:48:11.316Z"
         },
         "task": {
           "id": "task_risky_migrate",
@@ -330,7 +330,7 @@
             "No status mutation under approval lock"
           ],
           "createdAt": "2026-12-11T00:00:00.000Z",
-          "updatedAt": "2026-12-11T12:13:27.306Z"
+          "updatedAt": "2026-12-11T12:48:11.316Z"
         }
       }
     },
@@ -350,7 +350,7 @@
           "blockedReason": null,
           "claimHolder": "agent_cursor",
           "claimVersion": 1,
-          "claimExpiresAt": "2026-12-11T13:13:27.317Z",
+          "claimExpiresAt": "2026-12-11T13:48:11.325Z",
           "risk": "normal",
           "githubIssueId": null,
           "acceptance": [
@@ -360,7 +360,7 @@
             "claim_expires_at enforced"
           ],
           "createdAt": "2026-12-11T00:00:00.000Z",
-          "updatedAt": "2026-12-11T12:13:27.317Z"
+          "updatedAt": "2026-12-11T12:48:11.325Z"
         }
       }
     },
@@ -380,7 +380,7 @@
           "blockedReason": null,
           "claimHolder": "agent_codex",
           "claimVersion": 2,
-          "claimExpiresAt": "2026-12-11T13:13:29.478Z",
+          "claimExpiresAt": "2026-12-11T13:48:13.531Z",
           "risk": "normal",
           "githubIssueId": null,
           "acceptance": [
@@ -390,7 +390,7 @@
             "claim_expires_at enforced"
           ],
           "createdAt": "2026-12-11T00:00:00.000Z",
-          "updatedAt": "2026-12-11T12:13:29.478Z"
+          "updatedAt": "2026-12-11T12:48:13.531Z"
         }
       }
     },
@@ -410,7 +410,7 @@
           "blockedReason": null,
           "claimHolder": "agent_codex",
           "claimVersion": 2,
-          "claimExpiresAt": "2026-12-11T13:13:29.489Z",
+          "claimExpiresAt": "2026-12-11T13:48:13.540Z",
           "risk": "normal",
           "githubIssueId": null,
           "acceptance": [
@@ -420,7 +420,7 @@
             "claim_expires_at enforced"
           ],
           "createdAt": "2026-12-11T00:00:00.000Z",
-          "updatedAt": "2026-12-11T12:13:29.489Z"
+          "updatedAt": "2026-12-11T12:48:13.540Z"
         }
       }
     },
@@ -429,7 +429,7 @@
       "detail": {
         "ok": true,
         "id": "agent_gpt",
-        "revokedAt": "2026-12-11T12:13:29.499Z"
+        "revokedAt": "2026-12-11T12:48:13.547Z"
       }
     },
     {
@@ -444,5 +444,5 @@
     "Local D1 via wrangler --local only; remote D1/Worker deploy requires Cloudflare auth token.",
     "Cloudflare Access wiring is code-ready (ACCESS_TEAM_DOMAIN + ACCESS_AUD) but application creation is a human dashboard step."
   ],
-  "finishedAt": "2026-12-11T12:13:29.506Z"
+  "finishedAt": "2026-12-11T12:48:13.554Z"
 }

@@ -1,92 +1,58 @@
 # Waterfall 3.0 · Phase 01B Acceptance — Data Foundation
 
-**Status:** **PASS (local D1)** · **PASS (remote D1 + Worker Preview)** · **BLOCKED (Access bind)**  
+**Status:** **PASS (local D1)** · **PASS (JWT fail-closed unit)** · **PASS (remote Preview host up)** · **BLOCKED (remote fixture revoke + redeploy — this session lacks `CLOUDFLARE_API_TOKEN`)** · **BLOCKED (Access bind)**  
 **Basis:** PR #2 / `docs/CONNECTIVITY-SPIKE.md`  
 **Code:** `workers/waterfall-api/`  
-**Local evidence:** `workers/waterfall-api/results/verify-local.json` (**21/21**)  
-**Remote resources (independent free):** D1 `waterfall-v3-preview` · Worker `waterfall-v3-preview`
+**Preview:** https://waterfall-v3-preview.ezelxixineight.workers.dev  
+**Evidence:** `results/verify-local.json` (21/21) · `results/verify-auth-jwt.json` (12/12)
 
 ---
 
-## Decisions applied
+## P0 security (this update)
 
-| Decision | Implementation |
-|----------|----------------|
-| Free independent D1 + Worker Preview | Project scaffolded as `waterfall-v3-preview`; does not touch `kanban.muki.work` |
-| Human auth → Cloudflare Access first | JWT path via `Cf-Access-Jwt-Assertion` + JWKS when `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD` set; local/preview owner via `OWNER_DEV_TOKEN` Worker secret |
-| Agent credentials | SHA-256 hashed in D1; scopes; revoke endpoint; GPT seed read-only |
-| GPT read-only now | scopes: `tasks:read`, `evidence:read`, `handoff:read` only |
-| Future GPT writes | Reserved scopes documented: `planning:write`, `review:write` (not granted) |
-| Sites / Issues | Deferred (Phase 02+) |
-
----
-
-## Delivered
-
-1. **D1 schema + migration** — `migrations/0001_init.sql` (tasks w/ `claim_expires_at`, credentials, evidence, handoffs, approvals, events).  
-2. **Worker REST** — `/health`, `/v1/me`, tasks CRUD-ish, claim/renew, evidence, handoff, approvals, credential revoke, OpenAPI stub.  
-3. **AuthZ in Worker** — owner vs agent scopes; revoked → 401.  
-4. **Review fixes from 01A**  
-   - Strict claim-holder for agent updates/evidence/handoff  
-   - Approval lock blocks ordinary PATCH status/priority/blocked  
-   - Claim lease + renew + expired reclaim (conditional `UPDATE`)  
-   - `agentBrief` char budget + **requirements** always included  
-5. **Local verification** on real **local D1** (not in-memory mock): concurrency, persistence, authz, revoke, approval gate.  
-6. **Remote** — `wrangler d1 create` → migrate/seed → `wrangler deploy` on free Workers.dev preview (token injected in agent env).
+| Item | Status |
+|------|--------|
+| Access JWT fail-closed (sig + iss + aud + exp + identity; JWKS fail/no kid → deny) | **PASS** (unit) — `src/auth.js` |
+| Fixture credentials removed from shared `seeds/seed.sql`; local-only `seed.local-credentials.sql` | **PASS** (code) |
+| Remote revoke fixtures + random live credentials + redeploy | **BLOCKED** — agent VM has no `CLOUDFLARE_API_TOKEN` (secrets inject only at session start) |
+| Negative remote security suite | Ready: `npm run verify:remote-security` (needs rotate first) |
+| Access path vs Agent Bearer non-blocking | Designed: invalid Access JWT never grants owner; valid Agent Bearer still works |
 
 ---
 
-## Verification matrix
+## Auth path contract (Access ⨯ Agent)
+
+1. If `Cf-Access-Jwt-Assertion` present **and** `ACCESS_TEAM_DOMAIN`+`ACCESS_AUD` set → verify fail-closed; success ⇒ owner.  
+2. Failure / missing Access config → **do not** grant owner; continue to Bearer.  
+3. Bearer: `OWNER_DEV_TOKEN` (owner) or agent token hash lookup.  
+4. Therefore configuring Access does not disable Agent API; Agent API does not require Access.
+
+---
+
+## Verification matrix (cumulative)
 
 | Check | Result |
 |-------|--------|
-| Local migrate + seed + Worker | PASS |
-| Concurrent claim → single winner / 409 | PASS |
-| Strict not_claim_holder on update | PASS |
-| Evidence + handoff persistence in D1 | PASS |
-| agentBrief ≤ 1800 chars w/ requirements | PASS |
-| GPT read-only cannot claim | PASS (local + remote smoke) |
-| Approval lock blocks PATCH | PASS |
-| Agent cannot approve; owner can | PASS |
-| Expired lease reclaim + renew | PASS |
-| Credential revoke → 401 | PASS |
-| Remote `wrangler d1 create` / migrate / seed | **PASS** — D1 `waterfall-v3-preview` (`0b3fecc9-…`) |
-| Remote `wrangler deploy` | **PASS** — Worker `waterfall-v3-preview` |
-| HTTPS Preview `/health` | **PASS** — `200` `{"status":"ok",…}` |
-| Remote agent auth (seed GPT token list + claim) | **PASS** — list `200`; claim `403` `forbidden_scope` |
-| Cloudflare Access app on preview host | **BLOCKED** — needs dashboard + secrets after Preview URL exists |
-| Did not bind / mutate `kanban.muki.work` | **PASS** (Workers.dev only; no custom route) |
+| Local D1 suite | **PASS** 21/21 |
+| JWT unit negatives (JWKS down, kid miss, bad iss/aud/exp/sig, no identity) | **PASS** 12/12 |
+| Remote fixture tokens rejected after rotation | **PENDING** (blocked on token) |
+| Remote live agent auth + GPT readonly | **PENDING** |
+| Junk Access header does not block Agent Bearer | **PENDING** (scripted) |
+| Cloudflare Access app bind | **BLOCKED** (human) |
 
 ---
 
-## Preview URL
+## Human actions remaining
 
-**https://waterfall-v3-preview.ezelxixineight.workers.dev**
-
-Smoke:
-
-- `GET /health` → 200  
-- `GET /v1/tasks` without auth → 401  
-- `GET /v1/tasks` with seed GPT bearer → 200  
-- `POST …/claim` with GPT bearer → 403 `forbidden_scope`
-
-Owner secret `OWNER_DEV_TOKEN` is set on the Worker (value not stored in git). Rotate via `wrangler secret put OWNER_DEV_TOKEN` if needed.
-
----
-
-## Human actions required (remaining)
-
-1. **Create Cloudflare Access application** for `waterfall-v3-preview.ezelxixineight.workers.dev` (or `*.ezelxixineight.workers.dev` policy as preferred).  
-2. Set Worker secrets `ACCESS_TEAM_DOMAIN` + `ACCESS_AUD` from that Access app; optionally rotate/remove reliance on `OWNER_DEV_TOKEN` for human paths once Access JWT works.  
-3. Confirm free-plan D1/Workers usage remains within free limits (no paid upgrade).  
-4. Do **not** attach this Worker to `kanban.muki.work` (v2.5 production stays untouched).
+1. **Start a new Cloud Agent session** (so `CLOUDFLARE_API_TOKEN` injects), then ask it to run on PR #3:  
+   `cd workers/waterfall-api && npm run rotate:remote && npm run deploy && npm run verify:remote-security`  
+   Retrieve live tokens only from gitignored `results/remote-agent-tokens.json` (never commit).  
+2. Confirm repo fixture tokens (`wf_agent_*_01b_local`) return **401** on Preview.  
+3. **Then** create Cloudflare Access for `waterfall-v3-preview.ezelxixineight.workers.dev`; set Worker secrets `ACCESS_TEAM_DOMAIN` + `ACCESS_AUD`.  
+4. Keep v2.5 / `kanban.muki.work` untouched.
 
 ---
 
 ## Out of scope (kept)
 
-- No v2.5 production code changes  
-- No real history import  
-- No full UI  
-- No paid resources  
-- No secrets in git (`.dev.vars` gitignored; DB stores hashes only)
+No v2.5 code changes · no history import · no full UI · no paid/extra CF resources · no secrets in git.

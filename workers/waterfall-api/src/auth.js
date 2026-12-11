@@ -27,20 +27,37 @@ function hasScope(actor, scope) {
   return actor.scopes.includes(scope);
 }
 
+function b64urlToBytes(s) {
+  const pad = '='.repeat((4 - (s.length % 4)) % 4);
+  const b64 = (s + pad).replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function decodeJwtJson(part) {
+  const json = new TextDecoder().decode(b64urlToBytes(part));
+  return JSON.parse(json);
+}
+
 /**
- * Resolve actor from:
- * 1) Cloudflare Access JWT (Cf-Access-Jwt-Assertion) when ACCESS_* configured — owner
- * 2) OWNER_DEV_TOKEN bearer — local/preview owner bootstrap
- * 3) Agent credential bearer (hashed lookup; revoked rejected)
+ * Resolve actor from independent paths (must not block each other):
+ * 1) Cloudflare Access JWT — only when ACCESS_TEAM_DOMAIN + ACCESS_AUD set; fail-closed
+ * 2) Else OWNER_DEV_TOKEN bearer (bootstrap owner)
+ * 3) Else Agent credential bearer (hashed; revoked rejected)
  *
- * Access JWT full cryptographic verification against team JWKS is enabled when
- * ACCESS_TEAM_DOMAIN + ACCESS_AUD are set; until then Access header alone is not trusted.
+ * Invalid Access JWT never grants owner. Request may still authenticate via Agent Bearer.
  */
-export async function resolveActor(env, db, request) {
+export async function resolveActor(env, db, request, deps = {}) {
   const accessJwt = request.headers.get('Cf-Access-Jwt-Assertion');
-  if (accessJwt && env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD) {
-    const owner = await verifyAccessJwt(env, accessJwt);
-    if (owner) return owner;
+  if (accessJwt) {
+    if (env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD) {
+      const owner = await verifyAccessJwt(env, accessJwt, deps);
+      if (owner) return owner;
+      // Fail-closed for Access: do not treat as owner. Fall through to Agent Bearer only.
+    }
+    // Access header present but Access not configured → ignore header, try Bearer.
   }
 
   const token = bearer(request);
@@ -96,46 +113,76 @@ export function requireScope(actor, scope) {
 }
 
 /**
- * Minimal Access JWT check: decode payload, verify aud + email present.
- * Production should fetch JWKS from https://<team>.cloudflareaccess.com/cdn-cgi/access/certs
- * and verify RS256 — implemented as best-effort fetch when possible.
+ * Fail-closed Access JWT verification.
+ * Requires: RS256 signature via JWKS kid match, iss, aud, exp, and owner identity (email/sub).
+ * JWKS fetch failure, missing kid, bad signature, or claim mismatch → null (deny).
  */
-async function verifyAccessJwt(env, jwt) {
-  const parts = jwt.split('.');
+export async function verifyAccessJwt(env, jwt, deps = {}) {
+  const fetchImpl = deps.fetch || fetch;
+  const nowMs = deps.nowMs ? deps.nowMs() : Date.now();
+
+  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return null;
+  const parts = String(jwt || '').split('.');
   if (parts.length !== 3) return null;
+
+  let header;
+  let payload;
   try {
-    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
-    if (env.ACCESS_AUD && payload.aud !== env.ACCESS_AUD && !(Array.isArray(payload.aud) && payload.aud.includes(env.ACCESS_AUD))) {
-      return null;
-    }
-    if (payload.exp && payload.exp * 1000 < Date.now()) return null;
-
-    // Prefer JWKS signature verification when fetch is available.
-    const ok = await verifyWithJwks(env.ACCESS_TEAM_DOMAIN, jwt, parts);
-    if (ok === false) return null;
-
-    const email = payload.email || payload.common_name || 'access-user';
-    return {
-      kind: 'owner',
-      id: `access_${payload.sub || email}`,
-      name: email,
-      email,
-      scopes: ['*'],
-      auth: 'cloudflare_access',
-    };
+    header = decodeJwtJson(parts[0]);
+    payload = decodeJwtJson(parts[1]);
   } catch {
     return null;
   }
+
+  if (header.alg !== 'RS256') return null;
+  if (!header.kid || typeof header.kid !== 'string') return null;
+
+  const expectedIss = `https://${env.ACCESS_TEAM_DOMAIN}`;
+  if (payload.iss !== expectedIss) return null;
+
+  const audOk =
+    payload.aud === env.ACCESS_AUD ||
+    (Array.isArray(payload.aud) && payload.aud.includes(env.ACCESS_AUD));
+  if (!audOk) return null;
+
+  if (typeof payload.exp !== 'number') return null;
+  if (payload.exp * 1000 <= nowMs) return null;
+
+  const email = payload.email || payload.common_name || null;
+  const sub = payload.sub || null;
+  if (!email && !sub) return null;
+
+  const verified = await verifySignatureWithJwks(env.ACCESS_TEAM_DOMAIN, header.kid, parts, fetchImpl);
+  if (verified !== true) return null;
+
+  return {
+    kind: 'owner',
+    id: `access_${sub || email}`,
+    name: email || sub,
+    email: email || undefined,
+    scopes: ['*'],
+    auth: 'cloudflare_access',
+  };
 }
 
-async function verifyWithJwks(teamDomain, jwt, parts) {
+async function verifySignatureWithJwks(teamDomain, kid, parts, fetchImpl) {
+  let keys;
   try {
-    const res = await fetch(`https://${teamDomain}/cdn-cgi/access/certs`);
-    if (!res.ok) return null;
-    const { keys } = await res.json();
-    const header = JSON.parse(atob(parts[0].replace(/-/g, '+').replace(/_/g, '/')));
-    const jwk = keys.find((k) => k.kid === header.kid) || keys[0];
-    if (!jwk) return null;
+    const res = await fetchImpl(`https://${teamDomain}/cdn-cgi/access/certs`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return false;
+    const body = await res.json();
+    keys = body?.keys;
+    if (!Array.isArray(keys) || keys.length === 0) return false;
+  } catch {
+    return false;
+  }
+
+  const jwk = keys.find((k) => k && k.kid === kid);
+  if (!jwk) return false;
+
+  try {
     const key = await crypto.subtle.importKey(
       'jwk',
       jwk,
@@ -144,10 +191,10 @@ async function verifyWithJwks(teamDomain, jwt, parts) {
       ['verify']
     );
     const data = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
-    const sig = Uint8Array.from(atob(parts[2].replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-    return crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, sig, data);
+    const sig = b64urlToBytes(parts[2]);
+    const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, sig, data);
+    return ok === true;
   } catch {
-    // If JWKS unreachable in local tests, treat as not verified.
     return false;
   }
 }
