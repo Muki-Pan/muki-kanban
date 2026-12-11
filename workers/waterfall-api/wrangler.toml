@@ -4,13 +4,13 @@ compatibility_date = "2026-12-01"
 workers_dev = true
 
 # Independent preview Worker — does not bind to kanban.muki.work (v2.5 Pages).
-# database_id is filled after `wrangler d1 create waterfall-v3-preview` (human/auth required once).
-# Local `wrangler dev --local` works with a placeholder id.
+# database_id from remote `wrangler d1 create waterfall-v3-preview` (Phase 01B).
+# Local `wrangler dev --local` uses the same name with a local SQLite file.
 
 [[d1_databases]]
 binding = "DB"
 database_name = "waterfall-v3-preview"
-database_id = "00000000-0000-0000-0000-000000000001"
+database_id = "0b3fecc9-8364-4dcc-9251-7dd1ce1c2b5a"
 migrations_dir = "migrations"
 
 [vars]
