@@ -133,8 +133,13 @@ export function ownerConsoleHtml() {
   </dialog>
 
   <script>
-    function ownerHeaders() {
-      const h = { 'Content-Type': 'application/json', Accept: 'application/json' };
+    const CRED = '/owner/api/credentials';
+    function ownerHeaders(method) {
+      const h = {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      };
+      if (method !== 'GET') h['X-Waterfall-Owner'] = '1';
       const t = sessionStorage.getItem('wf_owner_bearer');
       if (t) h.Authorization = 'Bearer ' + t;
       return h;
@@ -143,7 +148,7 @@ export function ownerConsoleHtml() {
       fetch(path, {
         method,
         credentials: 'same-origin',
-        headers: ownerHeaders(),
+        headers: ownerHeaders(method),
         body: body ? JSON.stringify(body) : undefined,
       }).then(async (res) => ({ status: res.status, data: await res.json().catch(() => ({})) }));
 
@@ -156,11 +161,16 @@ export function ownerConsoleHtml() {
       const r = await api('GET', '/v1/me');
       const el = document.getElementById('whoami');
       if (r.status === 200 && r.data.actor?.kind === 'owner') {
-        el.textContent = 'Owner: ' + (r.data.actor.name || r.data.actor.id) + ' · auth=' + (r.data.actor.auth || '');
+        const auth = r.data.actor.auth || '';
+        el.textContent = 'Owner: ' + (r.data.actor.name || r.data.actor.id) + ' · auth=' + auth;
+        if (auth !== 'cloudflare_access' && auth !== 'owner_dev_token') {
+          el.className = 'whoami err';
+          return false;
+        }
         el.className = 'whoami ok';
         return true;
       }
-      el.innerHTML = '未认证为 Owner。请经 Cloudflare Access 打开本页；本地可用 <code>sessionStorage.setItem(\"wf_owner_bearer\", \"&lt;OWNER_DEV_TOKEN&gt;\")</code> 后刷新。';
+      el.innerHTML = '未认证为 Owner。远程请经 Cloudflare Access 打开 /owner；本地可用 sessionStorage.wf_owner_bearer。';
       el.className = 'whoami err';
       return false;
     }
@@ -168,7 +178,7 @@ export function ownerConsoleHtml() {
     async function loadList() {
       const err = document.getElementById('listErr');
       err.hidden = true;
-      const r = await api('GET', '/v1/credentials');
+      const r = await api('GET', CRED);
       if (r.status !== 200) {
         err.hidden = false;
         err.textContent = (r.data && r.data.error) || ('HTTP ' + r.status);
@@ -209,7 +219,7 @@ export function ownerConsoleHtml() {
 
     async function doRotate(id) {
       if (!confirm('轮换 ' + id + '？旧明文将立即失效。')) return;
-      const r = await api('POST', '/v1/credentials/' + encodeURIComponent(id) + '/rotate', {});
+      const r = await api('POST', CRED + '/' + encodeURIComponent(id) + '/rotate', {});
       if (r.status !== 200 || !r.data.token) {
         alert((r.data && r.data.error) || 'rotate failed');
         return;
@@ -220,7 +230,7 @@ export function ownerConsoleHtml() {
 
     async function doRevoke(id) {
       if (!confirm('撤销 ' + id + '？')) return;
-      const r = await api('POST', '/v1/credentials/' + encodeURIComponent(id) + '/revoke', {});
+      const r = await api('POST', CRED + '/' + encodeURIComponent(id) + '/revoke', {});
       if (r.status !== 200) {
         alert((r.data && r.data.error) || 'revoke failed');
         return;
@@ -236,7 +246,7 @@ export function ownerConsoleHtml() {
       const body = { name: fd.get('name'), template: fd.get('template') };
       const id = String(fd.get('id') || '').trim();
       if (id) body.id = id;
-      const r = await api('POST', '/v1/credentials', body);
+      const r = await api('POST', CRED, body);
       if (r.status !== 200 || !r.data.token) {
         err.hidden = false;
         err.textContent = (r.data && r.data.error) || ('HTTP ' + r.status);

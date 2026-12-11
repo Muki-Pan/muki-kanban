@@ -1,0 +1,34 @@
+{
+  "ok": true,
+  "verifiedCount": 6,
+  "failedCount": 0,
+  "verified": [
+    {
+      "name": "mgr.access_ok"
+    },
+    {
+      "name": "mgr.remote_rejects_dev_token",
+      "detail": {
+        "ok": false,
+        "code": 403,
+        "error": "access_owner_required",
+        "requiredAuth": "cloudflare_access",
+        "got": "owner_dev_token"
+      }
+    },
+    {
+      "name": "mgr.local_dev_ok"
+    },
+    {
+      "name": "mgr.agent_denied"
+    },
+    {
+      "name": "scopes.reserved_forbidden"
+    },
+    {
+      "name": "scopes.readonly_ok"
+    }
+  ],
+  "failed": [],
+  "finishedAt": "2026-12-11T14:02:36.779Z"
+}

@@ -17,6 +17,7 @@ import {
   mintCredential,
   rotateCredential,
   revokeCredential,
+  revokeAndMintSuccessors,
 } from './credentials.js';
 import { ownerConsoleHtml } from './owner-console.js';
 
@@ -26,8 +27,22 @@ function json(data, status = 200) {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Headers': 'Authorization, Content-Type, Cf-Access-Jwt-Assertion',
+      'Access-Control-Allow-Headers':
+        'Authorization, Content-Type, Cf-Access-Jwt-Assertion, X-Waterfall-Owner',
       'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
+    },
+  });
+}
+
+/** Credential responses: never cache; no CORS * (same-origin / Access only). */
+function ownerJson(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store, no-cache, must-revalidate',
+      Pragma: 'no-cache',
+      'X-Content-Type-Options': 'nosniff',
     },
   });
 }
@@ -40,6 +55,24 @@ function html(body, status = 200) {
       'Cache-Control': 'no-store',
     },
   });
+}
+
+/** CSRF: mutating owner APIs require custom header (not sent by simple cross-site forms). */
+function requireOwnerCsrf(request) {
+  if (request.headers.get('X-Waterfall-Owner') !== '1') {
+    return ownerJson({ error: 'csrf_header_required' }, 403);
+  }
+  const origin = request.headers.get('Origin');
+  if (origin) {
+    try {
+      if (new URL(origin).origin !== new URL(request.url).origin) {
+        return ownerJson({ error: 'csrf_origin_mismatch' }, 403);
+      }
+    } catch {
+      return ownerJson({ error: 'csrf_origin_invalid' }, 403);
+    }
+  }
+  return null;
 }
 
 async function readJson(request) {
@@ -111,33 +144,58 @@ export default {
       return json({ actor });
     }
 
-    if (request.method === 'GET' && pathname === '/v1/credentials') {
-      const { actor, error } = await withActor(env, request, null);
-      if (error) return error;
-      const result = await listCredentials(env.DB, actor);
-      return json(result, result.ok ? 200 : result.code);
+    // Credential management lives under /owner/api/* (Access path aligned). Legacy /v1/credentials → gone.
+    if (pathname === '/v1/credentials' || pathname.startsWith('/v1/credentials/')) {
+      return json(
+        {
+          error: 'moved',
+          message: 'Credential management is under /owner/api/credentials (Access-aligned).',
+        },
+        410
+      );
     }
 
-    if (request.method === 'POST' && pathname === '/v1/credentials') {
+    if (request.method === 'GET' && pathname === '/owner/api/credentials') {
+      const { actor, error } = await withActor(env, request, null);
+      if (error) return error;
+      const result = await listCredentials(env.DB, actor, env);
+      return ownerJson(result, result.ok ? 200 : result.code);
+    }
+
+    if (request.method === 'POST' && pathname === '/owner/api/credentials') {
+      const csrf = requireOwnerCsrf(request);
+      if (csrf) return csrf;
       const { actor, error } = await withActor(env, request, null);
       if (error) return error;
       const body = (await readJson(request)) || {};
-      const result = await mintCredential(env.DB, actor, body);
-      return json(result, result.ok ? 200 : result.code);
+      const result = await mintCredential(env.DB, actor, body, env);
+      return ownerJson(result, result.ok ? 200 : result.code);
     }
 
-    const credAction = pathname.match(/^\/v1\/credentials\/([^/]+)\/(rotate|revoke)$/);
-    if (credAction && request.method === 'POST') {
+    const ownerCredAction = pathname.match(/^\/owner\/api\/credentials\/([^/]+)\/(rotate|revoke)$/);
+    if (ownerCredAction && request.method === 'POST') {
+      const csrf = requireOwnerCsrf(request);
+      if (csrf) return csrf;
       const { actor, error } = await withActor(env, request, null);
       if (error) return error;
-      const id = decodeURIComponent(credAction[1]);
-      if (credAction[2] === 'revoke') {
-        const result = await revokeCredential(env.DB, id, actor);
-        return json(result, result.ok ? 200 : result.code);
+      const id = decodeURIComponent(ownerCredAction[1]);
+      if (ownerCredAction[2] === 'revoke') {
+        const result = await revokeCredential(env.DB, id, actor, env);
+        return ownerJson(result, result.ok ? 200 : result.code);
       }
       const body = (await readJson(request)) || {};
-      const result = await rotateCredential(env.DB, actor, id, body);
-      return json(result, result.ok ? 200 : result.code);
+      const result = await rotateCredential(env.DB, actor, id, body, env);
+      return ownerJson(result, result.ok ? 200 : result.code);
+    }
+
+    if (request.method === 'POST' && pathname === '/owner/api/credentials/reissue-lost') {
+      const csrf = requireOwnerCsrf(request);
+      if (csrf) return csrf;
+      const { actor, error } = await withActor(env, request, null);
+      if (error) return error;
+      const body = (await readJson(request)) || {};
+      const result = await revokeAndMintSuccessors(env.DB, actor, body.specs, env);
+      return ownerJson(result, result.ok ? 200 : result.code);
     }
 
     if (request.method === 'GET' && pathname === '/v1/tasks') {
@@ -261,14 +319,17 @@ function openApiStub(origin) {
     },
     servers: [{ url: origin }],
     paths: {
-      '/v1/credentials': {
+      '/owner/api/credentials': {
         get: { operationId: 'listCredentials', responses: { '200': { description: 'OK' } } },
-        post: { operationId: 'mintCredential', responses: { '200': { description: 'OK once with token' } } },
+        post: {
+          operationId: 'mintCredential',
+          responses: { '200': { description: 'OK once with token; Cache-Control no-store' } },
+        },
       },
-      '/v1/credentials/{id}/rotate': {
+      '/owner/api/credentials/{id}/rotate': {
         post: { operationId: 'rotateCredential', responses: { '200': { description: 'OK once with token' } } },
       },
-      '/v1/credentials/{id}/revoke': {
+      '/owner/api/credentials/{id}/revoke': {
         post: { operationId: 'revokeCredential', responses: { '200': { description: 'OK' } } },
       },
       '/v1/tasks': { get: { operationId: 'listTasks', responses: { '200': { description: 'OK' } } } },

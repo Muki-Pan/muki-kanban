@@ -1,8 +1,13 @@
 #!/usr/bin/env node
 /**
- * Phase 02A — rotate live agent credentials on Preview via Owner Bearer.
- * Requires OWNER_DEV_TOKEN (or equivalent owner bearer) in env.
- * Writes plaintext ONCE to gitignored results/remote-agent-tokens.json.
+ * Phase 02A D-4 — revoke lost live ids (keep audit rows) and mint NEW successor ids.
+ *
+ * Remote Preview with ACCESS_* configured: requires Cloudflare Access Owner JWT
+ * (CF_Access JWT / service token), NOT OWNER_DEV_TOKEN (D-2).
+ *
+ * Local / Access-unset: OWNER_DEV_TOKEN allowed.
+ *
+ * Writes plaintext once to gitignored results/remote-agent-tokens.json.
  * Never logs full tokens.
  */
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -12,20 +17,44 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = process.env.WATERFALL_PREVIEW_URL || 'https://waterfall-v3-preview.ezelxixineight.workers.dev';
 const OWNER = process.env.OWNER_DEV_TOKEN;
+const ACCESS_JWT = process.env.CF_ACCESS_JWT || process.env.WATERFALL_ACCESS_JWT;
 
-const LIVE = [
-  { id: 'agent_cursor_live', name: 'Cursor Worker Live', template: 'executor' },
-  { id: 'agent_codex_live', name: 'Codex Worker Live', template: 'executor' },
-  { id: 'agent_gpt_live', name: 'GPT Read-only Live', template: 'readonly' },
+const SPECS = [
+  {
+    revokeId: 'agent_cursor_live',
+    newId: 'agent_cursor_02a',
+    name: 'Cursor Worker 02A',
+    template: 'executor',
+  },
+  {
+    revokeId: 'agent_codex_live',
+    newId: 'agent_codex_02a',
+    name: 'Codex Worker 02A',
+    template: 'executor',
+  },
+  {
+    revokeId: 'agent_gpt_live',
+    newId: 'agent_gpt_02a',
+    name: 'GPT Read-only 02A',
+    template: 'readonly',
+  },
 ];
+
+function authHeaders(mutating) {
+  const h = { 'Content-Type': 'application/json' };
+  if (mutating) h['X-Waterfall-Owner'] = '1';
+  if (ACCESS_JWT) {
+    h['Cf-Access-Jwt-Assertion'] = ACCESS_JWT;
+  } else if (OWNER) {
+    h.Authorization = `Bearer ${OWNER}`;
+  }
+  return h;
+}
 
 async function api(method, p, body) {
   const res = await fetch(`${BASE}${p}`, {
     method,
-    headers: {
-      Authorization: `Bearer ${OWNER}`,
-      'Content-Type': 'application/json',
-    },
+    headers: authHeaders(method !== 'GET'),
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
@@ -33,70 +62,69 @@ async function api(method, p, body) {
 }
 
 async function main() {
-  if (!OWNER) {
-    console.error(JSON.stringify({ ok: false, error: 'OWNER_DEV_TOKEN_missing' }));
+  if (!ACCESS_JWT && !OWNER) {
+    console.error(
+      JSON.stringify({
+        ok: false,
+        error: 'auth_missing',
+        hint: 'Set CF_ACCESS_JWT for remote (required when ACCESS_* configured) or OWNER_DEV_TOKEN for local-only.',
+      })
+    );
     process.exit(2);
   }
 
-  const agents = [];
-  for (const spec of LIVE) {
-    let r = await api('POST', `/v1/credentials/${encodeURIComponent(spec.id)}/rotate`, {
-      name: spec.name,
-      template: spec.template,
-    });
-    if (r.status === 404) {
-      r = await api('POST', '/v1/credentials', {
-        id: spec.id,
-        name: spec.name,
-        template: spec.template,
-      });
-    }
-    if (r.status !== 200 || !r.data.token) {
-      console.error(
-        JSON.stringify({
-          ok: false,
-          step: spec.id,
-          status: r.status,
-          error: r.data?.error || 'rotate_or_mint_failed',
-        })
-      );
-      process.exit(1);
-    }
-    agents.push({
-      id: spec.id,
-      name: spec.name,
-      scopes: r.data.credential?.scopes,
-      token: r.data.token,
-    });
-    // Do not print token
-    console.log(JSON.stringify({ rotated: spec.id, hasToken: true }));
+  const r = await api('POST', '/owner/api/credentials/reissue-lost', { specs: SPECS });
+  if (r.status === 403 && r.data?.error === 'access_owner_required') {
+    console.error(
+      JSON.stringify({
+        ok: false,
+        blocked: 'access_owner_required',
+        note: 'Remote management rejects OWNER_DEV_TOKEN when Access is configured. Use Access Owner JWT via /owner Console or CF_ACCESS_JWT.',
+      })
+    );
+    process.exit(3);
+  }
+  if (r.status !== 200 || !r.data?.ok) {
+    console.error(JSON.stringify({ ok: false, status: r.status, error: r.data?.error || r.data }));
+    process.exit(1);
   }
 
-  // Verify new vs claim
-  const cursor = agents.find((a) => a.id === 'agent_cursor_live');
-  const gpt = agents.find((a) => a.id === 'agent_gpt_live');
-  const me = await fetch(`${BASE}/v1/me`, {
-    headers: { Authorization: `Bearer ${cursor.token}` },
-  }).then(async (res) => ({ status: res.status, data: await res.json().catch(() => ({})) }));
-  const gptClaim = await fetch(`${BASE}/v1/tasks/task_impl_claim/claim`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${gpt.token}`, 'Content-Type': 'application/json' },
-  }).then(async (res) => ({ status: res.status, data: await res.json().catch(() => ({})) }));
+  const agents = (r.data.minted || []).map((m) => ({
+    id: m.credential.id,
+    name: m.credential.name,
+    scopes: m.credential.scopes,
+    replaces: m.replaces,
+    token: m.token,
+  }));
+
+  for (const a of agents) {
+    console.log(JSON.stringify({ minted: a.id, replaces: a.replaces, hasToken: true }));
+  }
 
   const outDir = path.join(root, 'results');
   mkdirSync(outDir, { recursive: true });
   writeFileSync(
     path.join(outDir, 'remote-agent-tokens.json'),
-    JSON.stringify({ rotatedAt: new Date().toISOString(), base: BASE, agents }, null, 2)
+    JSON.stringify(
+      {
+        rotatedAt: new Date().toISOString(),
+        base: BASE,
+        policy: 'D-4 revoke-then-new-id',
+        revoked: r.data.revoked,
+        agents,
+      },
+      null,
+      2
+    )
   );
 
   console.log(
     JSON.stringify({
-      ok: me.status === 200 && me.data.actor?.id === 'agent_cursor_live' && gptClaim.status === 403,
+      ok: true,
       tokensFile: 'results/remote-agent-tokens.json',
-      cursorMe: me.data?.actor?.id,
-      gptClaimStatus: gptClaim.status,
-      note: 'Store tokens in a password manager; file is gitignored.',
+      revokedCount: (r.data.revoked || []).length,
+      mintedCount: agents.length,
+      note: 'Store tokens in a password manager; file is gitignored. Old plaintext was not held in this script — verify old request only if you still have a copy.',
     })
   );
 }

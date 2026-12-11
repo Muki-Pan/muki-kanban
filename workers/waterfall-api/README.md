@@ -1,50 +1,36 @@
 # waterfall-api (Phase 02A)
 
-Cloudflare Worker + D1 for Waterfall 3.0 preview. Phase 02A adds Owner credential management.
+Cloudflare Worker + D1. Phase 02A: Owner credential management under Access-aligned `/owner`.
 
 ## Local
 
 ```bash
-cp .dev.vars.example .dev.vars   # set OWNER_DEV_TOKEN
+cp .dev.vars.example .dev.vars   # OWNER_DEV_TOKEN only — no ACCESS_* for local
 npm install
 npx wrangler d1 migrations apply waterfall-v3-preview --local -y
 npx wrangler d1 execute waterfall-v3-preview --local --file=./seeds/seed.sql -y
 npx wrangler d1 execute waterfall-v3-preview --local --file=./seeds/seed.local-credentials.sql -y
+npm run verify:cred-manager
 npm run verify:local
-# or: npm run dev  → http://127.0.0.1:8788/health  and  /owner
 ```
 
-Fixture agent tokens (local only; DB stores SHA-256 hashes):
+## Owner credentials
 
-- `wf_agent_cursor_01b_local`
-- `wf_agent_codex_01b_local`
-- `wf_agent_gpt_readonly_01b_local` (read-only; reserved scopes not granted)
+| Method | Path | Notes |
+|--------|------|-------|
+| GET | `/owner/api/credentials` | Access path; metadata only |
+| POST | `/owner/api/credentials` | mint; `X-Waterfall-Owner: 1`; token once; `no-store` |
+| POST | `/owner/api/credentials/:id/rotate` | D-1 same id new hash |
+| POST | `/owner/api/credentials/:id/revoke` | keep row |
+| POST | `/owner/api/credentials/reissue-lost` | D-4 revoke + new ids |
+| — | `/v1/credentials*` | **410 moved** |
 
-## Owner credentials (02A)
+Auth: `actor.auth === cloudflare_access` when `ACCESS_*` set; local may use `owner_dev_token`.
 
-| Method | Path | Who |
-|--------|------|-----|
-| GET | `/v1/credentials` | Owner |
-| POST | `/v1/credentials` | Owner — body `{ name, template\|scopes, id? }` — returns `token` **once** |
-| POST | `/v1/credentials/:id/rotate` | Owner — same id, new hash; `token` once |
-| POST | `/v1/credentials/:id/revoke` | Owner |
+Console: `GET /owner`. Templates: `executor` / `readonly`. Reserved scopes never granted.
 
-Console: `GET /owner` (minimal; not a dashboard). Prefer Cloudflare Access; local bootstrap may use `sessionStorage.wf_owner_bearer`.
+## Remote
 
-Templates: `executor` · `readonly` (GPT). Never grant `planning:write` / `review:write` by default.
+https://waterfall-v3-preview.ezelxixineight.workers.dev
 
-## Remote preview
-
-**https://waterfall-v3-preview.ezelxixineight.workers.dev**
-
-```bash
-npx wrangler deploy
-# Rotate unrecoverable live agents (Owner bearer required; plaintext → gitignored file once):
-OWNER_DEV_TOKEN=… npm run rotate:remote-live
-```
-
-Store rotated tokens in a password manager; do not commit `results/remote-agent-tokens.json`.
-
-Access: protect `/owner` (and optionally credential APIs via cookie auth already supported). Secrets: `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `OWNER_DEV_TOKEN`.
-
-Does **not** bind to `kanban.muki.work`.
+Deploy same free Worker+D1. Reissue lost live via Access Console (not DEV token). Keep `kanban.muki.work` untouched.
