@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "waterfall-spike": {
+      "command": "node",
+      "args": ["experiments/connectivity-spike/src/mcp-stdio.js"],
+      "env": {
+        "WATERFALL_API_URL": "http://127.0.0.1:8788",
+        "WATERFALL_AGENT_TOKEN": "wf_agent_cursor_spike_readonly_claim"
+      }
+    }
+  }
+}
