@@ -1,0 +1,19 @@
+name = "waterfall-v3-preview"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Independent preview Worker — does not bind to kanban.muki.work (v2.5 Pages).
+# database_id is filled after `wrangler d1 create waterfall-v3-preview` (human/auth required once).
+# Local `wrangler dev --local` works with a placeholder id.
+
+[[d1_databases]]
+binding = "DB"
+database_name = "waterfall-v3-preview"
+database_id = "00000000-0000-0000-0000-000000000001"
+migrations_dir = "migrations"
+
+[vars]
+CLAIM_LEASE_SECONDS = "3600"
+AGENT_BRIEF_MAX_CHARS = "1800"
+# ACCESS_TEAM_DOMAIN / ACCESS_AUD set via dashboard or secrets when Access is wired.
