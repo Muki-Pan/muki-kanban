@@ -1,0 +1,130 @@
+{
+  "ok": true,
+  "base": "https://waterfall-v3-preview.ezelxixineight.workers.dev",
+  "verifiedCount": 10,
+  "failedCount": 0,
+  "verified": [
+    {
+      "name": "remote.health",
+      "detail": {
+        "status": "ok",
+        "service": "waterfall-v3-preview",
+        "phase": "01B",
+        "sot": "d1",
+        "kanban": [
+          "Backlog",
+          "Ready",
+          "In Progress",
+          "Review",
+          "Done"
+        ]
+      }
+    },
+    {
+      "name": "remote.fixture_rejected.wf_agent_cursor_01b_loca",
+      "detail": {
+        "status": 401,
+        "data": {
+          "error": "credential_revoked"
+        }
+      }
+    },
+    {
+      "name": "remote.fixture_rejected.wf_agent_codex_01b_local",
+      "detail": {
+        "status": 401,
+        "data": {
+          "error": "credential_revoked"
+        }
+      }
+    },
+    {
+      "name": "remote.fixture_rejected.wf_agent_gpt_readonly_01",
+      "detail": {
+        "status": 401,
+        "data": {
+          "error": "credential_revoked"
+        }
+      }
+    },
+    {
+      "name": "remote.junk_access_no_owner",
+      "detail": {
+        "status": 401,
+        "data": {
+          "error": "unauthorized"
+        }
+      }
+    },
+    {
+      "name": "remote.live_gpt_auth",
+      "detail": {
+        "actor": {
+          "kind": "agent",
+          "id": "agent_gpt_live",
+          "name": "GPT Read-only Live",
+          "scopes": [
+            "tasks:read",
+            "evidence:read",
+            "handoff:read"
+          ],
+          "auth": "agent_credential"
+        }
+      }
+    },
+    {
+      "name": "remote.live_gpt_readonly",
+      "detail": {
+        "error": "forbidden_scope",
+        "required": "tasks:claim"
+      }
+    },
+    {
+      "name": "remote.live_gpt_list",
+      "detail": {
+        "n": 4
+      }
+    },
+    {
+      "name": "remote.agent_without_access",
+      "detail": {
+        "actor": {
+          "kind": "agent",
+          "id": "agent_cursor_live",
+          "name": "Cursor Worker Live",
+          "scopes": [
+            "tasks:read",
+            "tasks:claim",
+            "tasks:update",
+            "evidence:write",
+            "handoff:write",
+            "approvals:request"
+          ],
+          "auth": "agent_credential"
+        }
+      }
+    },
+    {
+      "name": "remote.access_junk_does_not_block_agent",
+      "detail": {
+        "actor": {
+          "kind": "agent",
+          "id": "agent_cursor_live",
+          "name": "Cursor Worker Live",
+          "scopes": [
+            "tasks:read",
+            "tasks:claim",
+            "tasks:update",
+            "evidence:write",
+            "handoff:write",
+            "approvals:request"
+          ],
+          "auth": "agent_credential"
+        }
+      }
+    }
+  ],
+  "failed": [],
+  "notes": [],
+  "finishedAt": "2026-12-11T12:49:41.218Z"
+}
