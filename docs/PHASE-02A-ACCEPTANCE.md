@@ -1,10 +1,11 @@
 # Waterfall 3.0 · Phase 02A Acceptance — Agent Credential Management
 
-**Status:** **PASS (local)** · **PENDING (remote Preview rotate — needs `CLOUDFLARE_API_TOKEN` / Owner bearer peer)**  
+**Status:** **PASS (local)** · **PASS (remote Preview deploy + live rotate)** · **HUMAN (password-manager storage for new live tokens; Access console login)**  
 **Basis:** `docs/PHASE-02-ROADMAP.md` §2 · §6 defaults  
 **Code:** `workers/waterfall-api/`  
 **Preview:** https://waterfall-v3-preview.ezelxixineight.workers.dev  
-**Console:** `/owner` (Access-protected path)
+**Console:** `/owner` (Cloudflare Access edge gate observed)  
+**Evidence:** `results/verify-local.json` (38/38) · `results/verify-auth-jwt.json` (12/12) · `results/verify-remote-security.json` (10/10) · `results/verify-phase02a-remote.json` (13/13)
 
 ---
 
@@ -12,13 +13,13 @@
 
 | Item | Status |
 |------|--------|
-| `GET/POST /v1/credentials` list + mint | **PASS** (local) |
-| `POST /v1/credentials/:id/rotate` same-id hash rotate | **PASS** (local) |
+| `GET/POST /v1/credentials` list + mint | **PASS** (local + remote Owner Bearer) |
+| `POST /v1/credentials/:id/rotate` same-id hash rotate | **PASS** (local + remote `rotate:remote-live`) |
 | `POST /v1/credentials/:id/revoke` | **PASS** (local) |
 | Plaintext only in mint/rotate response; D1 hash-only | **PASS** |
 | Scope templates `executor` / `readonly`; reject reserved + readonly+write | **PASS** |
-| Minimal Owner Console at `GET /owner` | **PASS** (local HTML) |
-| Access JWT header **or** `CF_Authorization` cookie → owner | **PASS** (code) |
+| Minimal Owner Console at `GET /owner` | **PASS** (code); Preview edge returns Access login |
+| Access JWT header **or** `CF_Authorization` cookie → owner | **PASS** (code); edge Access on `/owner` |
 | Agent cannot manage credentials (`403 owner_only`) | **PASS** |
 | GPT scopes **not** expanded | **PASS** |
 | Secrets omitted from verify JSON / git / chat | **PASS** (checklist) |
@@ -29,16 +30,16 @@
 
 | # | Criterion | Result |
 |---|-----------|--------|
-| A1 | Owner list/mint/rotate/revoke | **PASS** local (`OWNER_DEV_TOKEN`); Access path ready for Preview |
-| A2 | Agent Bearer cannot write creds | **PASS** |
+| A1 | Owner list/mint/rotate/revoke | **PASS** local + remote Owner Bearer |
+| A2 | Agent Bearer cannot write creds | **PASS** remote |
 | A3 | Unauth → 401 | **PASS** |
 | A4 | Mint/rotate one-time `token`; list has no token/hash | **PASS** |
 | A5 | Schema hash-only | **PASS** (unchanged `0001_init.sql`) |
-| A6 | Old live revoke + re-issue | **PENDING** remote (`scripts/remote-rotate-live.mjs`) |
-| A7 | New executor auth; GPT readonly no claim | **PASS** local; remote pending rotate |
+| A6 | Old live revoke + re-issue | **PASS** remote — old live tokens → 401; new issued |
+| A7 | New executor auth; GPT readonly no claim | **PASS** remote |
 | A8 | No secrets in repo/logs/chat | **PASS** |
-| A9 | `/owner` console; `/v1/*` Agent Bearer intact | **PASS** local; Access bind human |
-| A10 | Local suite covers cred lifecycle | **PASS** — see `results/verify-local.json` |
+| A9 | `/owner` console; `/v1/*` Agent Bearer intact | **PASS** — Access gates `/owner`; Agent `/v1` unblocked (junk Access JWT does not block Agent) |
+| A10 | Local suite covers cred lifecycle | **PASS** — 38/38 |
 
 ---
 
@@ -54,17 +55,20 @@
 
 ---
 
-## Remote handoff (token-capable peer)
+## Remote deploy (token-capable session) — done
 
-This authoring session **lacked** `CLOUDFLARE_API_TOKEN`. After merge/deploy:
+1. `npx wrangler deploy` → same Preview Worker+D1 (no new CF resources)  
+2. `OWNER_DEV_TOKEN=… npm run rotate:remote-live` → rotated `agent_cursor_live` / `agent_codex_live` / `agent_gpt_live`  
+3. One-time plaintext written only to gitignored `results/remote-agent-tokens.json`  
+4. Confirmed: old plaintext → **401**; new executor `/v1/me` **200**; GPT claim → **403**; Access junk header does not block Agent Bearer  
 
-1. `cd workers/waterfall-api && npx wrangler deploy`  
-2. `OWNER_DEV_TOKEN=… npm run rotate:remote-live`  
-   → rotates `agent_cursor_live` / `agent_codex_live` / `agent_gpt_live`  
-   → writes gitignored `results/remote-agent-tokens.json` once  
-3. Owner copies plaintext into a **password manager**, then deletes the file  
-4. Confirm old plaintext → 401; new executor `/v1/me` 200; GPT claim → 403  
-5. Optionally open Access-gated `https://…/owner` and list status  
+---
+
+## Human actions remaining
+
+1. Copy new live agent tokens from gitignored `results/remote-agent-tokens.json` into a **password manager**, then delete the local file.  
+2. Complete Access login UX for `/owner` (edge already shows Access sign-in); ensure Worker secrets `ACCESS_TEAM_DOMAIN` + `ACCESS_AUD` match the Access app if Owner JWT-in-Worker is required beyond edge gate.  
+3. Keep `kanban.muki.work` / v2.5 untouched.
 
 ---
 

@@ -1,0 +1,25 @@
+{
+  "ok": true,
+  "verifiedCount": 13,
+  "failedCount": 0,
+  "verified": [
+    "old_rejected.agent_cursor_live",
+    "old_rejected.agent_codex_live",
+    "old_rejected.agent_gpt_live",
+    "new.cursor_me",
+    "new.gpt_me",
+    "new.gpt_readonly_claim",
+    "access_junk_does_not_block_agent",
+    "junk_access_no_owner",
+    "owner.console_path_reachable",
+    "owner.credentials_list",
+    "owner.list_no_secrets",
+    "agent.cannot_list_credentials",
+    "health.phase_02A"
+  ],
+  "failed": [],
+  "notes": [
+    "GET /owner returns Cloudflare Access login (edge gate). Owner APIs remain via Bearer on /v1."
+  ],
+  "finishedAt": "2026-12-11T13:52:53.117Z"
+}
