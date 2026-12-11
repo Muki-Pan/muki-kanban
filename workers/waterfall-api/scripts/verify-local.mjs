@@ -408,10 +408,33 @@ async function main() {
     const ownerPage = await fetch(`${BASE}/owner`);
     const ownerHtml = await ownerPage.text();
     assert(
-      ownerPage.status === 200 && ownerHtml.includes('Agent Credentials') && ownerHtml.includes('签发'),
+      ownerPage.status === 200 &&
+        ownerHtml.includes('Agent Credentials') &&
+        ownerHtml.includes('签发') &&
+        ownerHtml.includes('/owner/api/me'),
       'cred02a.owner_console_html',
       { status: ownerPage.status, len: ownerHtml.length }
     );
+
+    const ownerMe = await ownerApi('GET', '/owner/api/me');
+    assert(
+      ownerMe.status === 200 &&
+        ownerMe.data.actor?.kind === 'owner' &&
+        ownerMe.data.actor?.auth === 'owner_dev_token',
+      'cred02a.owner_api_me',
+      { auth: ownerMe.data?.actor?.auth }
+    );
+
+    const agentOwnerMe = await api(CURSOR, 'GET', '/owner/api/me');
+    assert(agentOwnerMe.status === 403, 'cred02a.agent_denied_owner_me', {
+      status: agentOwnerMe.status,
+      error: agentOwnerMe.data?.error,
+    });
+
+    const goneBatch = await ownerApi('POST', `${CRED}/reissue-lost`, { specs: [] });
+    assert(goneBatch.status === 404 || goneBatch.status === 410, 'cred02a.reissue_lost_removed', {
+      status: goneBatch.status,
+    });
 
     results.notes.push('Local D1 via wrangler --local only; remote deploy requires Cloudflare auth + Access Owner.');
     results.notes.push('Phase 02A: /owner/api credentials + CSRF + D-4 successor ids; results omit plaintext tokens.');

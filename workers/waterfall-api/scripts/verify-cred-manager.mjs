@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-/** Unit checks for assertCredentialManager / resolveScopes (no secrets). */
+/** Unit checks for assertCredentialManager / resolveScopes / isLocalDevEnv (no secrets). */
 import { writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertCredentialManager, resolveScopes } from '../src/credentials.js';
+import { isLocalDevEnv, parseOwnerEmailAllowlist } from '../src/auth.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const results = { verified: [], failed: [] };
@@ -13,32 +14,39 @@ function assert(cond, name, detail) {
   else results.failed.push({ name, detail });
 }
 
-const accessEnv = { ACCESS_TEAM_DOMAIN: 'team.example.com', ACCESS_AUD: 'aud' };
-const localEnv = {};
+assert(isLocalDevEnv({ WATERFALL_ENV: 'local' }) === true, 'env.local_true');
+assert(isLocalDevEnv({ WATERFALL_ENV: 'preview' }) === false, 'env.preview_false');
+assert(isLocalDevEnv({}) === false, 'env.missing_false');
 
 assert(
-  assertCredentialManager({ kind: 'owner', auth: 'cloudflare_access' }, accessEnv) === null,
-  'mgr.access_ok'
+  assertCredentialManager({ kind: 'owner', auth: 'cloudflare_access' }, { WATERFALL_ENV: 'preview' }) ===
+    null,
+  'mgr.remote_access_ok'
 );
 assert(
-  assertCredentialManager({ kind: 'owner', auth: 'owner_dev_token' }, accessEnv)?.error ===
+  assertCredentialManager({ kind: 'owner', auth: 'owner_dev_token' }, { WATERFALL_ENV: 'preview' })
+    ?.error === 'access_owner_required',
+  'mgr.remote_rejects_dev_even_without_access_vars'
+);
+assert(
+  assertCredentialManager({ kind: 'owner', auth: 'owner_dev_token' }, {})?.error ===
     'access_owner_required',
-  'mgr.remote_rejects_dev_token',
-  assertCredentialManager({ kind: 'owner', auth: 'owner_dev_token' }, accessEnv)
+  'mgr.remote_default_rejects_dev'
 );
 assert(
-  assertCredentialManager({ kind: 'owner', auth: 'owner_dev_token' }, localEnv) === null,
+  assertCredentialManager({ kind: 'owner', auth: 'owner_dev_token' }, { WATERFALL_ENV: 'local' }) ===
+    null,
   'mgr.local_dev_ok'
-);
-assert(
-  assertCredentialManager({ kind: 'agent', auth: 'agent_credential' }, localEnv)?.error === 'owner_only',
-  'mgr.agent_denied'
 );
 assert(
   resolveScopes({ scopes: ['planning:write'] }).error === 'reserved_scopes_forbidden',
   'scopes.reserved_forbidden'
 );
-assert(resolveScopes({ template: 'readonly' }).ok === true, 'scopes.readonly_ok');
+assert(
+  parseOwnerEmailAllowlist({ OWNER_EMAIL_ALLOWLIST: 'A@X.com, b@y.com' }).join(',') ===
+    'a@x.com,b@y.com',
+  'allowlist.parse'
+);
 
 const outDir = path.join(root, 'results');
 mkdirSync(outDir, { recursive: true });

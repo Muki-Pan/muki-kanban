@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "verifiedCount": 12,
+  "verifiedCount": 14,
   "failedCount": 0,
   "verified": [
     {
@@ -15,6 +15,13 @@
         ],
         "auth": "cloudflare_access"
       }
+    },
+    {
+      "name": "jwt.allowlist_required",
+      "detail": null
+    },
+    {
+      "name": "jwt.email_not_in_allowlist"
     },
     {
       "name": "jwt.jwks_fetch_throws",
@@ -55,5 +62,5 @@
     }
   ],
   "failed": [],
-  "finishedAt": "2026-12-11T14:03:32.255Z"
+  "finishedAt": "2026-12-11T14:13:10.480Z"
 }

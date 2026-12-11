@@ -158,7 +158,8 @@ export function ownerConsoleHtml() {
     }
 
     async function loadMe() {
-      const r = await api('GET', '/v1/me');
+      // Identity under Access-gated /owner/api/me — not unprotected /v1/me
+      const r = await api('GET', '/owner/api/me');
       const el = document.getElementById('whoami');
       if (r.status === 200 && r.data.actor?.kind === 'owner') {
         const auth = r.data.actor.auth || '';
@@ -170,7 +171,7 @@ export function ownerConsoleHtml() {
         el.className = 'whoami ok';
         return true;
       }
-      el.innerHTML = '未认证为 Owner。远程请经 Cloudflare Access 打开 /owner；本地可用 sessionStorage.wf_owner_bearer。';
+      el.innerHTML = '未认证为 Owner。请经 Cloudflare Access 打开 /owner（身份接口为 /owner/api/me）。本地需 WATERFALL_ENV=local + sessionStorage.wf_owner_bearer。';
       el.className = 'whoami err';
       return false;
     }

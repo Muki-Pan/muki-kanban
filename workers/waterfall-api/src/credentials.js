@@ -1,4 +1,4 @@
-import { ALL_AGENT_SCOPES, RESERVED_SCOPES } from './auth.js';
+import { ALL_AGENT_SCOPES, RESERVED_SCOPES, isLocalDevEnv } from './auth.js';
 import { sha256Hex, newId, nowIso } from './crypto.js';
 
 export const SCOPE_TEMPLATES = Object.freeze({
@@ -23,15 +23,16 @@ const WRITE_SCOPES = new Set([
 ]);
 
 /**
- * D-2: remote (Access configured) → only auth === 'cloudflare_access'.
- * Local (Access unset) → owner_dev_token or cloudflare_access.
+ * Credential management authz:
+ * - Remote (not WATERFALL_ENV=local): only cloudflare_access
+ * - Local explicit env: owner_dev_token or cloudflare_access
+ * Access vars missing on remote still does NOT unlock DEV token.
  */
 export function assertCredentialManager(actor, env = {}) {
   if (!actor || actor.kind !== 'owner') {
     return { ok: false, code: 403, error: 'owner_only' };
   }
-  const accessConfigured = !!(env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD);
-  if (accessConfigured) {
+  if (!isLocalDevEnv(env)) {
     if (actor.auth !== 'cloudflare_access') {
       return {
         ok: false,
@@ -264,51 +265,4 @@ export async function revokeCredential(db, credentialId, actor, env = {}) {
   const changes = upd?.meta?.changes ?? upd?.meta?.rows_written;
   if (changes === 0) return { ok: false, code: 409, error: 'already_revoked' };
   return { ok: true, id: credentialId, revokedAt: at };
-}
-
-/**
- * D-4 lost-live recovery: revoke old ids (keep rows), mint new successor ids.
- * Returns one-time tokens for successors only.
- */
-export async function revokeAndMintSuccessors(db, actor, specs, env = {}) {
-  const denied = assertCredentialManager(actor, env);
-  if (denied) return denied;
-  if (!Array.isArray(specs) || !specs.length) {
-    return { ok: false, code: 400, error: 'specs_required' };
-  }
-
-  const revoked = [];
-  const minted = [];
-
-  for (const spec of specs) {
-    const oldId = spec.revokeId;
-    if (oldId) {
-      const row = await db.prepare(`SELECT id, revoked_at FROM agent_credentials WHERE id = ?`).bind(oldId).first();
-      if (row && !row.revoked_at) {
-        const r = await revokeCredential(db, oldId, actor, env);
-        if (!r.ok) return r;
-        revoked.push({ id: oldId, revokedAt: r.revokedAt });
-      } else if (row?.revoked_at) {
-        revoked.push({ id: oldId, revokedAt: row.revoked_at, already: true });
-      } else {
-        revoked.push({ id: oldId, missing: true });
-      }
-    }
-
-    const m = await mintCredential(
-      db,
-      actor,
-      {
-        id: spec.newId,
-        name: spec.name,
-        template: spec.template,
-        scopes: spec.scopes,
-      },
-      env
-    );
-    if (!m.ok) return m;
-    minted.push({ credential: m.credential, token: m.token, replaces: oldId || null });
-  }
-
-  return { ok: true, revoked, minted };
 }

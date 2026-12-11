@@ -17,7 +17,6 @@ import {
   mintCredential,
   rotateCredential,
   revokeCredential,
-  revokeAndMintSuccessors,
 } from './credentials.js';
 import { ownerConsoleHtml } from './owner-console.js';
 
@@ -128,6 +127,16 @@ export default {
       return html(ownerConsoleHtml());
     }
 
+    // Identity for Owner Console — under /owner Access path (do not use /v1/me for login).
+    if (request.method === 'GET' && pathname === '/owner/api/me') {
+      const { actor, error } = await withActor(env, request, null);
+      if (error) return error;
+      if (actor.kind !== 'owner') {
+        return ownerJson({ error: 'owner_only' }, 403);
+      }
+      return ownerJson({ actor });
+    }
+
     if (request.method === 'GET' && pathname === '/health') {
       return json({
         status: 'ok',
@@ -185,16 +194,6 @@ export default {
       }
       const body = (await readJson(request)) || {};
       const result = await rotateCredential(env.DB, actor, id, body, env);
-      return ownerJson(result, result.ok ? 200 : result.code);
-    }
-
-    if (request.method === 'POST' && pathname === '/owner/api/credentials/reissue-lost') {
-      const csrf = requireOwnerCsrf(request);
-      if (csrf) return csrf;
-      const { actor, error } = await withActor(env, request, null);
-      if (error) return error;
-      const body = (await readJson(request)) || {};
-      const result = await revokeAndMintSuccessors(env.DB, actor, body.specs, env);
       return ownerJson(result, result.ok ? 200 : result.code);
     }
 

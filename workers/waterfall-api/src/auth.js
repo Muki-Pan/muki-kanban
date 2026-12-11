@@ -21,7 +21,7 @@ function bearer(request) {
   return m ? m[1].trim() : null;
 }
 
-/** Access JWT from gateway header, or CF_Authorization cookie (Owner Console on unprotected /v1 paths). */
+/** Access JWT from gateway header, or CF_Authorization cookie under Access-gated /owner paths. */
 function accessJwtFromRequest(request) {
   const header = request.headers.get('Cf-Access-Jwt-Assertion');
   if (header) return header;
@@ -51,12 +51,30 @@ function decodeJwtJson(part) {
 }
 
 /**
+ * Explicit local/dev gate. Remote Preview must never set WATERFALL_ENV=local.
+ * OWNER_DEV_TOKEN is ignored unless this returns true — even if Access vars are missing.
+ */
+export function isLocalDevEnv(env = {}) {
+  const v = String(env.WATERFALL_ENV || '')
+    .trim()
+    .toLowerCase();
+  return v === 'local' || v === 'dev' || v === 'development';
+}
+
+/** Parse comma/space-separated Owner email allowlist (lowercase). */
+export function parseOwnerEmailAllowlist(env = {}) {
+  const raw = env.OWNER_EMAIL_ALLOWLIST || env.OWNER_ALLOWLIST || '';
+  return String(raw)
+    .split(/[,;\s]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/**
  * Resolve actor from independent paths (must not block each other):
- * 1) Cloudflare Access JWT — only when ACCESS_TEAM_DOMAIN + ACCESS_AUD set; fail-closed
- * 2) Else OWNER_DEV_TOKEN bearer (bootstrap owner)
- * 3) Else Agent credential bearer (hashed; revoked rejected)
- *
- * Invalid Access JWT never grants owner. Request may still authenticate via Agent Bearer.
+ * 1) Cloudflare Access JWT — when ACCESS_* set; fail-closed + email allowlist
+ * 2) OWNER_DEV_TOKEN — only when WATERFALL_ENV is local/dev (never remote)
+ * 3) Agent credential bearer (hashed; revoked rejected)
  */
 export async function resolveActor(env, db, request, deps = {}) {
   const accessJwt = accessJwtFromRequest(request);
@@ -73,13 +91,17 @@ export async function resolveActor(env, db, request, deps = {}) {
   if (!token) return null;
 
   if (env.OWNER_DEV_TOKEN && token === env.OWNER_DEV_TOKEN) {
-    return {
-      kind: 'owner',
-      id: 'user_owner',
-      name: 'Owner',
-      scopes: ['*'],
-      auth: 'owner_dev_token',
-    };
+    if (isLocalDevEnv(env)) {
+      return {
+        kind: 'owner',
+        id: 'user_owner',
+        name: 'Owner',
+        scopes: ['*'],
+        auth: 'owner_dev_token',
+      };
+    }
+    // Remote (or any non-local): never elevate via DEV token — fall through to agent lookup
+    // (will 401 unless this string somehow matches an agent hash, which it must not).
   }
 
   const hash = await sha256Hex(token);
@@ -123,14 +145,16 @@ export function requireScope(actor, scope) {
 
 /**
  * Fail-closed Access JWT verification.
- * Requires: RS256 signature via JWKS kid match, iss, aud, exp, and owner identity (email/sub).
- * JWKS fetch failure, missing kid, bad signature, or claim mismatch → null (deny).
+ * Requires: RS256 + JWKS, iss, aud, exp, identity, and email ∈ OWNER_EMAIL_ALLOWLIST.
  */
 export async function verifyAccessJwt(env, jwt, deps = {}) {
   const fetchImpl = deps.fetch || fetch;
   const nowMs = deps.nowMs ? deps.nowMs() : Date.now();
 
   if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return null;
+  const allowlist = parseOwnerEmailAllowlist(env);
+  if (allowlist.length === 0) return null; // fail-closed: whitelist required
+
   const parts = String(jwt || '').split('.');
   if (parts.length !== 3) return null;
 
@@ -161,14 +185,17 @@ export async function verifyAccessJwt(env, jwt, deps = {}) {
   const sub = payload.sub || null;
   if (!email && !sub) return null;
 
+  const emailNorm = email ? String(email).trim().toLowerCase() : null;
+  if (!emailNorm || !allowlist.includes(emailNorm)) return null;
+
   const verified = await verifySignatureWithJwks(env.ACCESS_TEAM_DOMAIN, header.kid, parts, fetchImpl);
   if (verified !== true) return null;
 
   return {
     kind: 'owner',
-    id: `access_${sub || email}`,
-    name: email || sub,
-    email: email || undefined,
+    id: `access_${sub || emailNorm}`,
+    name: emailNorm,
+    email: emailNorm,
     scopes: ['*'],
     auth: 'cloudflare_access',
   };

@@ -22,10 +22,11 @@ npm run verify:local
 | POST | `/owner/api/credentials` | mint; `X-Waterfall-Owner: 1`; token once; `no-store` |
 | POST | `/owner/api/credentials/:id/rotate` | D-1 same id new hash |
 | POST | `/owner/api/credentials/:id/revoke` | keep row |
-| POST | `/owner/api/credentials/reissue-lost` | D-4 revoke + new ids |
+| GET | `/owner/api/me` | Owner identity (Access path; not `/v1/me`) |
 | — | `/v1/credentials*` | **410 moved** |
 
-Auth: `actor.auth === cloudflare_access` when `ACCESS_*` set; local may use `owner_dev_token`.
+Auth: remote Owner = Access JWT + `OWNER_EMAIL_ALLOWLIST` only. `OWNER_DEV_TOKEN` only if `WATERFALL_ENV=local`.  
+D-4: independent revoke then mint (no batch reissue).
 
 Console: `GET /owner`. Templates: `executor` / `readonly`. Reserved scopes never granted.
 
