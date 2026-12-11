@@ -1,0 +1,401 @@
+{
+  "ok": true,
+  "verifiedCount": 19,
+  "failedCount": 0,
+  "verified": [
+    {
+      "name": "rest.health",
+      "detail": {
+        "status": "ok",
+        "service": "waterfall-connectivity-spike",
+        "sot": "mock-memory (D1-shaped)",
+        "kanban": [
+          "Backlog",
+          "Ready",
+          "In Progress",
+          "Review",
+          "Done"
+        ]
+      }
+    },
+    {
+      "name": "rest.auth.agent",
+      "detail": {
+        "actor": {
+          "kind": "agent",
+          "id": "agent_cursor",
+          "name": "Cursor Worker",
+          "scopes": [
+            "tasks:read",
+            "tasks:claim",
+            "tasks:update",
+            "evidence:write",
+            "handoff:write"
+          ]
+        }
+      }
+    },
+    {
+      "name": "rest.list_ready",
+      "detail": {
+        "count": 1
+      }
+    },
+    {
+      "name": "claim.first_wins",
+      "detail": {
+        "ok": true,
+        "task": {
+          "id": "task_impl_claim",
+          "projectId": "proj_waterfall_v3",
+          "phaseId": "phase_01a",
+          "title": "Implement atomic claim for dual agents",
+          "body": "Prove two agents cannot both hold In Progress on the same task.",
+          "status": "In Progress",
+          "priority": "P0",
+          "blocked": false,
+          "blockedReason": null,
+          "claimHolder": "agent_cursor",
+          "claimVersion": 1,
+          "acceptance": [
+            "REST claim returns 409 on second claim",
+            "MCP claim mirrors REST"
+          ],
+          "githubIssueId": null
+        },
+        "event": {
+          "id": "evt_mxix4xl9_1",
+          "taskId": "task_impl_claim",
+          "type": "claimed",
+          "actor": "agent_cursor",
+          "payload": {
+            "claimVersion": 1,
+            "status": "In Progress"
+          },
+          "createdAt": "2026-12-11T11:44:35.853Z"
+        }
+      }
+    },
+    {
+      "name": "claim.second_conflict",
+      "detail": {
+        "ok": false,
+        "code": 409,
+        "error": "already_claimed",
+        "claimHolder": "agent_cursor",
+        "claimVersion": 1
+      }
+    },
+    {
+      "name": "evidence.write",
+      "detail": {
+        "ok": true,
+        "evidence": {
+          "id": "evd_mxix4xld_2",
+          "taskId": "task_impl_claim",
+          "kind": "test_log",
+          "summary": "verify-all: first claim 200, second 409",
+          "uri": "file://experiments/connectivity-spike/results/verify-all.json",
+          "createdBy": "agent_cursor",
+          "createdAt": "2026-12-11T11:44:35.857Z"
+        }
+      }
+    },
+    {
+      "name": "handoff.releases_claim",
+      "detail": {
+        "ok": true,
+        "handoff": {
+          "id": "hnd_mxix4xlg_4",
+          "taskId": "task_impl_claim",
+          "fromActor": "agent_cursor",
+          "toActor": "agent_codex",
+          "context": {
+            "done": [
+              "proved atomic claim via REST"
+            ],
+            "next": [
+              "resume from agentBrief only",
+              "add MCP parity evidence"
+            ],
+            "risks": []
+          },
+          "createdAt": "2026-12-11T11:44:35.860Z"
+        },
+        "task": {
+          "id": "task_impl_claim",
+          "projectId": "proj_waterfall_v3",
+          "phaseId": "phase_01a",
+          "title": "Implement atomic claim for dual agents",
+          "body": "Prove two agents cannot both hold In Progress on the same task.",
+          "status": "Ready",
+          "priority": "P0",
+          "blocked": false,
+          "blockedReason": null,
+          "claimHolder": null,
+          "claimVersion": 1,
+          "acceptance": [
+            "REST claim returns 409 on second claim",
+            "MCP claim mirrors REST"
+          ],
+          "githubIssueId": null
+        }
+      }
+    },
+    {
+      "name": "handoff.second_agent_reads_brief",
+      "detail": {
+        "taskId": "task_impl_claim",
+        "title": "Implement atomic claim for dual agents",
+        "status": "Ready",
+        "priority": "P0",
+        "blocked": false,
+        "blockedReason": null,
+        "acceptance": [
+          "REST claim returns 409 on second claim",
+          "MCP claim mirrors REST"
+        ],
+        "claimHolder": null,
+        "latestHandoff": {
+          "from": "agent_cursor",
+          "at": "2026-12-11T11:44:35.860Z",
+          "context": {
+            "done": [
+              "proved atomic claim via REST"
+            ],
+            "next": [
+              "resume from agentBrief only",
+              "add MCP parity evidence"
+            ],
+            "risks": []
+          }
+        },
+        "evidenceSummaries": [
+          {
+            "kind": "test_log",
+            "summary": "verify-all: first claim 200, second 409",
+            "uri": "file://experiments/connectivity-spike/results/verify-all.json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "claim.after_handoff",
+      "detail": {
+        "ok": true,
+        "task": {
+          "id": "task_impl_claim",
+          "projectId": "proj_waterfall_v3",
+          "phaseId": "phase_01a",
+          "title": "Implement atomic claim for dual agents",
+          "body": "Prove two agents cannot both hold In Progress on the same task.",
+          "status": "In Progress",
+          "priority": "P0",
+          "blocked": false,
+          "blockedReason": null,
+          "claimHolder": "agent_codex",
+          "claimVersion": 2,
+          "acceptance": [
+            "REST claim returns 409 on second claim",
+            "MCP claim mirrors REST"
+          ],
+          "githubIssueId": null
+        },
+        "event": {
+          "id": "evt_mxix4xlj_6",
+          "taskId": "task_impl_claim",
+          "type": "claimed",
+          "actor": "agent_codex",
+          "payload": {
+            "claimVersion": 2,
+            "status": "In Progress"
+          },
+          "createdAt": "2026-12-11T11:44:35.863Z"
+        }
+      }
+    },
+    {
+      "name": "gpt_bridge.cannot_claim",
+      "detail": {
+        "error": "forbidden_scope",
+        "required": "tasks:claim"
+      }
+    },
+    {
+      "name": "gpt_bridge.can_read_context",
+      "detail": {
+        "keys": [
+          "agentBrief"
+        ]
+      }
+    },
+    {
+      "name": "risky.blocked_from_claim",
+      "detail": {
+        "ok": false,
+        "code": 409,
+        "error": "task_blocked"
+      }
+    },
+    {
+      "name": "approval.requested",
+      "detail": {
+        "ok": true,
+        "approval": {
+          "id": "apr_mxix4xlp_7",
+          "subjectType": "task",
+          "subjectId": "task_risky_migrate",
+          "status": "pending",
+          "requestedBy": "agent_cursor",
+          "decidedBy": null,
+          "note": "please approve schema migration",
+          "createdAt": "2026-12-11T11:44:35.869Z",
+          "decidedAt": null
+        },
+        "task": {
+          "id": "task_risky_migrate",
+          "projectId": "proj_waterfall_v3",
+          "phaseId": "phase_01a",
+          "title": "Approve production schema migration",
+          "body": "High-risk op: requires human approval. Agents may only request.",
+          "status": "Review",
+          "priority": "P0",
+          "blocked": true,
+          "blockedReason": "awaiting human approval",
+          "claimHolder": null,
+          "claimVersion": 0,
+          "acceptance": [
+            "agent approve returns 403",
+            "owner approve succeeds"
+          ],
+          "githubIssueId": null,
+          "risk": "high"
+        }
+      }
+    },
+    {
+      "name": "approval.agent_forbidden",
+      "detail": {
+        "ok": false,
+        "code": 403,
+        "error": "agent_cannot_approve"
+      }
+    },
+    {
+      "name": "approval.owner_ok",
+      "detail": {
+        "ok": true,
+        "approval": {
+          "id": "apr_mxix4xlp_7",
+          "subjectType": "task",
+          "subjectId": "task_risky_migrate",
+          "status": "approved",
+          "requestedBy": "agent_cursor",
+          "decidedBy": "user_muki",
+          "note": "owner approved after review",
+          "createdAt": "2026-12-11T11:44:35.869Z",
+          "decidedAt": "2026-12-11T11:44:35.871Z"
+        },
+        "task": {
+          "id": "task_risky_migrate",
+          "projectId": "proj_waterfall_v3",
+          "phaseId": "phase_01a",
+          "title": "Approve production schema migration",
+          "body": "High-risk op: requires human approval. Agents may only request.",
+          "status": "Review",
+          "priority": "P0",
+          "blocked": false,
+          "blockedReason": null,
+          "claimHolder": null,
+          "claimVersion": 0,
+          "acceptance": [
+            "agent approve returns 403",
+            "owner approve succeeds"
+          ],
+          "githubIssueId": null,
+          "risk": "high"
+        }
+      }
+    },
+    {
+      "name": "mcp.tools_list",
+      "detail": {
+        "count": 7
+      }
+    },
+    {
+      "name": "mcp.list_tasks_shared_state",
+      "detail": {
+        "tasks": [
+          {
+            "id": "task_impl_claim",
+            "projectId": "proj_waterfall_v3",
+            "phaseId": "phase_01a",
+            "title": "Implement atomic claim for dual agents",
+            "body": "Prove two agents cannot both hold In Progress on the same task.",
+            "status": "In Progress",
+            "priority": "P0",
+            "blocked": false,
+            "blockedReason": null,
+            "claimHolder": "agent_codex",
+            "claimVersion": 2,
+            "acceptance": [
+              "REST claim returns 409 on second claim",
+              "MCP claim mirrors REST"
+            ],
+            "githubIssueId": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "mcp.get_task_context",
+      "detail": {
+        "taskId": "task_impl_claim",
+        "title": "Implement atomic claim for dual agents",
+        "status": "In Progress",
+        "priority": "P0",
+        "blocked": false,
+        "blockedReason": null,
+        "acceptance": [
+          "REST claim returns 409 on second claim",
+          "MCP claim mirrors REST"
+        ],
+        "claimHolder": "agent_codex",
+        "latestHandoff": {
+          "from": "agent_cursor",
+          "at": "2026-12-11T11:44:35.860Z",
+          "context": {
+            "done": [
+              "proved atomic claim via REST"
+            ],
+            "next": [
+              "resume from agentBrief only",
+              "add MCP parity evidence"
+            ],
+            "risks": []
+          }
+        },
+        "evidenceSummaries": [
+          {
+            "kind": "test_log",
+            "summary": "verify-all: first claim 200, second 409",
+            "uri": "file://experiments/connectivity-spike/results/verify-all.json"
+          }
+        ]
+      }
+    },
+    {
+      "name": "openapi.stub",
+      "detail": {
+        "version": "3.1.0"
+      }
+    }
+  ],
+  "failed": [],
+  "notes": [
+    "Cursor IDE live MCP config was not mutated in this environment; stdio JSON-RPC tool loop against shared REST was verified locally.",
+    "ChatGPT Plugins/Sites/Custom GPT Actions were assessed from current public docs only (no live OpenAI account exercise this round)."
+  ],
+  "finishedAt": "2026-12-11T11:44:36.007Z"
+}

@@ -1,0 +1,15 @@
+{
+  "name": "waterfall-connectivity-spike",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Phase 01A mock REST+MCP connectivity spike (no cloud deploy)",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "verify": "node scripts/verify-all.mjs",
+    "mcp": "node src/mcp-stdio.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

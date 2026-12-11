@@ -1,0 +1,21 @@
+# INTENT ONLY — do not deploy in Phase 01A.
+# Target shape for Phase 01B+ when cloud resources are approved.
+#
+# name = "waterfall-v3-preview"
+# main = "src/worker.ts"
+# compatibility_date = "2026-12-01"
+#
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "waterfall-v3"
+# database_id = "<create-later>"
+#
+# Routes (planned):
+#   GET/POST /v1/*     REST (same contracts as mock server)
+#   POST     /mcp      Streamable HTTP MCP via createMcpHandler
+#   /*                 static UI later (separate from kanban.muki.work)
+#
+# Auth (planned):
+#   Human: Cloudflare Access (Zero Trust free ≤50 users) in front of preview
+#   Agent: independent bearer credentials; scopes enforced in Worker code
+#   No D1 RLS — authorization lives in the Worker API layer
