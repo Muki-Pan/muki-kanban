@@ -1,0 +1,20 @@
+{
+  "name": "waterfall-dashboard-v3",
+  "version": "0.7.0",
+  "private": true,
+  "description": "Waterfall 3.0 Dashboard MVP (B Compact List · v0.7) — mock frontend only",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 5173",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.4"
+  }
+}
