@@ -235,15 +235,15 @@ UI 列表列：身份（name/id）、权限（scopes）、创建时间、最近�
 
 ---
 
-## 10. 后续相位建议（2026-12-12 · Gate B2 PASS）
+## 10. 后续相位建议（2026-12-12 · Gate B2 PASS · Desktop MCP PASS）
 
-**当前：** Phase 02A–02D 代码闸门已交付；ChatGPT Sites 路径 **Gate B2 = PASS**（B1 / B2.0 / B2.1 Connector + 独立 REST 基线 + 交叉核对）。**仍 ≠** 完整 Integration（B3+）。
+**当前：** Phase 02A–02D 代码闸门已交付；ChatGPT Sites 路径 **Gate B2 = PASS**（B1 / B2.0 / B2.1 Connector + 独立 REST 基线 + 交叉核对）。Cursor Desktop → Preview `/mcp` 只读 **PASS**。**仍 ≠** 完整 Integration（B3+）。
 
 | 优先级 | 下一步 | 说明 |
 |--------|--------|------|
-| **P0（下一闸门）** | **B3+ Integration** 规划：多工具稳定性、凭证轮换演练、失败面、文档化运维 | 不扩大 GPT scopes；不改 Worker/D1 除非契约 bug |
-| **P1（产品可见）** | **Dashboard / Owner UI 可见面** | 偏好：尽快有可见产品面；可与 API 工作并行，非完整 Kanban SaaS |
-| **P1（Agent 侧）** | Cursor MCP 配置绿灯 + 可选 `SKILL.md` 协议说明 | 复用 Preview `/mcp` + executor/readonly；不扩大 GPT scopes |
+| **P0（产品可见）** | **Dashboard UI MVP（只读状态板）** | 范围见 `docs/DASHBOARD-UI-SCOPE.md`；复用 v2.5 壳，列轴=D1 `status`；Access `/owner*`；不扩 scopes |
+| **P1（下一闸门）** | **B3+ Integration** 规划：多工具稳定性、凭证轮换演练、失败面、文档化运维 | 不扩大 GPT scopes；不改 Worker/D1 除非契约 bug |
+| **P1（Agent 侧）** | Cursor MCP 运维文档已有；可选 `SKILL.md`；Local claim/写验收后续 | 见 `docs/CURSOR-MCP-SETUP.md`；写路径不阻塞 Dashboard |
 | **Deferred** | Business MCP、Issues 镜像、生产切流、写路径经 ChatGPT | 保持冻结 |
 
-**明确不做（本轮）：** 宣称 Integration acceptance；扩大 GPT scopes；Actions 回归；重建 D1。
+**明确不做（本轮）：** 宣称 Integration acceptance；扩大 GPT scopes；Actions 回归；重建 D1；改 `kanban.muki.work`。
