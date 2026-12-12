@@ -24,7 +24,9 @@ npm run verify:local
 - Scopes (locked): `tasks:read`, `evidence:read`, `handoff:read`  
 - MCP `tools/list` for readonly credentials → only `list_tasks`, `get_task_context`  
 - Gate B1 (**PASS** 2026-12-12): Plus + Sites Personal Plugin 可真实调 MCP  
-- Gate B2.0 (**IN PROGRESS**): Sites server secrets / outbound HTTPS / Preview `/health` 已确认；真 token 任务读与 Integration **未**通过
+- Gate B2.0 (**PASS**): Sites server secrets / outbound HTTPS / Preview `/health` / 只读契约  
+- Gate B2.1 Connector rev6 (**PASS**): 普通对话真 API `get_me` / `list_tasks` / `get_task_context`（无 mock）  
+- Gate B2 正式 PASS: **未达成** — 独立 REST 基线 **BLOCKED**（无 readonly Bearer）；Integration **未**通过
 
 ## Agent loop (02C)
 

@@ -232,3 +232,18 @@ UI 列表列：身份（name/id）、权限（scopes）、创建时间、最近�
 - [x] 启动 **仅 02A**  
 
 **批准人 / 日期：** Muki · 2026-12-11
+
+---
+
+## 10. 后续相位建议（2026-12-12 · Gate B2 未正式 PASS）
+
+**当前：** Phase 02A–02D 代码闸门已交付；ChatGPT Sites 路径 B1 / B2.0 / B2.1 Connector rev6 smoke 已过；**Gate B2 正式 PASS 仍缺独立 Preview REST 基线**（readonly Bearer）。
+
+| 优先级 | 下一步 | 说明 |
+|--------|--------|------|
+| **P0（解锁 B2）** | Owner 注入 `WATERFALL_READONLY_TOKEN` → 独立 REST 采样 → 填 baseline → 标 **Gate B2 PASS** | 无 Worker/D1/scopes 变更；仍 ≠ Integration |
+| **P1（产品可见）** | **Dashboard / Owner UI 可见面** | 偏好：尽快有可见产品面；可与 API 工作并行，非完整 Kanban SaaS |
+| **P1（Agent 侧）** | Cursor MCP 配置绿灯 + 可选 `SKILL.md` 协议说明 | 复用 Preview `/mcp` + executor/readonly；不扩大 GPT scopes |
+| **Deferred** | Business MCP、Issues 镜像、生产切流、写路径经 ChatGPT | 保持冻结 |
+
+**明确不做（本轮）：** 宣称 Integration acceptance；扩大 GPT scopes；Actions 回归；重建 D1。

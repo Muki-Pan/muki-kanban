@@ -1,33 +1,34 @@
 # Gate B2 · Sites 适配层接 Preview 只读 API
 
-**状态：** **B2.0 = IN PROGRESS**（计划 + 能力确认进行中；**不是 PASS**）  
+**状态：** **B2.0 = PASS** · **B2.1 Connector rev6 smoke = PASS** · **Gate B2 正式 PASS = 未达成**（独立 REST 基线 **BLOCKED**）  
 **日期：** 2026-12-12（Asia/Shanghai）  
 **前置：** Gate B1 = **PASS**（见 `docs/chatgpt-integration-reassessment.md`）  
 **环境：** 复用现有 Preview — **不**扩大 scopes、**不**开放写权限、**不**重建数据库  
 **Preview 基址（钉死）：** `https://waterfall-v3-preview.ezelxixineight.workers.dev`
 
-> **明确声明：** Gate B1 已证明 Sites Personal Plugin 可被普通对话真实调用，但 **尚未连接真实 Waterfall API**。B2.0 进行中 ≠ B2 PASS ≠ Integration 验收完成。Business **deferred**；Actions **abandoned**。
+> **明确声明：** Connector revision 6 已在普通 ChatGPT 对话中调用真 API（无 mock）。**这不等于 Gate B2 正式 PASS**：仍缺独立 Preview REST 采样（readonly Bearer）及 REST↔Connector 交叉核对。Business **deferred**；Actions **abandoned**；Integration **未通过**。
 
 ---
 
-## 0. B2.0 进度快照（2026-12-12）
+## 0. B2 进度快照（2026-12-12）
 
 ### 已确认
 
 | 项 | 事实 |
 |----|------|
 | B1 | **PASS** |
-| Sites | 支持 **server-only secrets** + **outbound HTTPS** |
-| Preview `/health` | 2026-12-12 18:42 Asia/Shanghai → HTTP 200，`status=ok`，`phase=02D`，`sot=d1` |
-| Bearer 注入 | Sites **服务端**注入 Bearer **能力可行** |
+| B2.0 | **PASS** — Sites **server-only secrets** + **outbound HTTPS** + Preview `/health` + 只读契约 |
+| B2.1 Connector rev6 | **PASS** — `get_me` / `list_tasks(Ready)` / `get_task_context` 返回真数据（非 mock） |
+| Preview `/health` | HTTP 200，`status=ok`，`phase=02D`，`sot=d1` |
+| 独立 D1 SoT 交叉核对 | Ready 两行 id/title/status 与 Connector **一致**（**不是** REST 基线） |
 
-### 尚未确认
+### 尚未确认 / BLOCKED
 
 | 项 | 说明 |
 |----|------|
-| Plus Secret UI | 当前 Plus 是否有独立 Secret 配置界面（Owner 确认） |
-| Sites → Preview 出网 | 已部署 Sites runtime 打到本 Preview host |
-| 真 token + 任务读 | readonly Bearer 鉴权成功并读到 D1 任务数据 |
+| 独立 Preview REST 基线 | agent 环境无 readonly Bearer → REST 表 PLACEHOLDER |
+| **Gate B2 正式 PASS** | §4.1 未全过 — 退出条件含 REST/Console 独立采样 |
+| Plus Secret UI | Owner 可选确认项（Connector 已持有 secret） |
 
 ### 约束与复用原则
 
@@ -342,7 +343,27 @@ Sites / MCP 工具输出的任务字段，必须与 **同一 Preview** 上**实�
 7. **无扩权 / 无重建：** 未改 scope 模板、未开放写、未重建 D1、未新建付费依赖。  
 8. **可重复：** 至少两次独立对话或两次 tool 调用得到一致的非空 `tasks`（或与 Preview 当前种子一致的稳定集合）。
 
-> **B2.0 当前：** 仅满足能力确认与文档契约的一部分 → **IN PROGRESS**，**未**达到上表 PASS。
+> **当前（2026-12-12）：** B2.0 + B2.1 Connector smoke + D1 SoT 交叉核对已过；**§4.1 第 6 项仍缺独立 REST/Console 采样** → **Gate B2 正式 PASS = 未达成**。不得用 Connector 或 D1 行冒充 REST 基线。
+
+### 4.1.1 B2.1 Connector rev6 验收记录（Connector 侧 · 非 REST）
+
+| 工具 | 结果 | 摘要 |
+|------|------|------|
+| `get_me` | **PASS** | `agent_gpt_02a_readonly`；readonly 三件套；`auth=agent_credential` |
+| `list_tasks(status=Ready)` | **PASS**（×2 稳定） | `task_impl_claim` · Atomic claim on D1 · Ready；`task_lease_recovery` · Claim lease expiry recovery · Ready |
+| `get_task_context` | **PASS** | `task_impl_claim` · `mode=brief` · 含 agentBrief |
+| 安全面 | **PASS** | 仅只读三工具；无写；缺凭证 → `config_missing`；无 mock 回落 |
+
+Project store：`docs/gate-b2-connector-evidence.md`（用户交付物）。
+
+### 4.1.2 独立核对记录
+
+| 核对 | 结果 | 说明 |
+|------|------|------|
+| Connector ↔ D1 SoT | **PASS** | `wrangler d1 execute --remote`；同 id title/status 一致 |
+| Connector ↔ REST | **BLOCKED** | 无 Bearer；REST PLACEHOLDER 未填 |
+
+Project store：`docs/gate-b2-acceptance-baseline.md`。
 
 ### 4.2 失败退出（任一触发 → B2 FAIL / 停扩）
 
@@ -364,30 +385,34 @@ Sites / MCP 工具输出的任务字段，必须与 **同一 Preview** 上**实�
 
 - 完整 Integration 验收（多工具稳定性、轮换演练、监控告警、生产域名等）→ **后续 Gate**。  
 - Issues 镜像、Kanban UI、executor 经 ChatGPT 写路径 → **不做**（写仍归 Cursor/Codex）。  
-- **再次强调：B1 PASS + B2.0 IN PROGRESS + 本文档 ≠ 已接真 API；B2 实测 + 交叉核对通过前 Integration 未完成。**
+- **再次强调：B2.1 Connector PASS + D1 交叉核对 ≠ Gate B2 正式 PASS；缺独立 REST 基线前不得标 B2 PASS；Integration 未完成。**
 
 ---
 
 ## 5. 人工操作清单（Owner）
 
-1. 确认 Preview `/health` → `phase: "02D"`（已于 2026-12-12 18:42 Asia/Shanghai 测过一次）。  
-2. 确认 Plus 账户是否有独立 Secret 配置 UI；将结果回写进度表。  
-3. Access 登录 `/owner`，确认或签发 **readonly** 凭证 → 密码管理器。  
-4. 将 token 配入 Sites server secret（不贴聊天）。  
-5. 部署/更新 Connector：去掉 mock `list_projects` 成功路径；实现 §3 tools + §1 白名单 + 禁止 redirect。  
-6. 新开普通 ChatGPT 对话：调用 `list_tasks` → 核对无 mock、有真实 tasks。  
-7. **交叉核对：** 抽样 ≥1 条任务的 **实际** id/title/status，对照 Owner Console 或直接 REST（§3.5）。  
-8. **负向：** 优先复用已有鉴权测试记录或隔离数据（§3.5.1）；确认无 claim 类 tool；避免误改真实任务。  
-9. 将结果回写本评估文档 / 验收记录（Cursor 项目智能体维护状态）；**仅当 §4.1 全过** 才标 Gate B2 = PASS。  
-10. 若 server-only secret 不可用 → **暂停接入**（§0.2），不要继续配真 token。
+### 已完成（2026-12-12）
+
+1. Preview `/health` → `phase: "02D"`。  
+2. Sites server-only secret + Connector revision 6 部署。  
+3. 普通 ChatGPT 对话：`get_me` / `list_tasks` / `get_task_context` 真 API smoke **PASS**。  
+4. 独立 D1 SoT 交叉核对 Ready 两行 **PASS**（非 REST）。
+
+### 仍待（解锁 Gate B2 正式 PASS）
+
+1. 将 readonly Bearer（`agent_gpt_02a_readonly`）注入 Cloud Agent secret / 本地私有 env（**勿贴聊天**）。  
+2. 独立 REST：`GET /v1/me` + `GET /v1/tasks` → 填满 Project store REST PLACEHOLDER。  
+3. REST ↔ Connector 同 id title/status 交叉核对。  
+4. **仅当 §4.1 全过** 才标 Gate B2 = PASS。  
+5. 负向继续优先复用 `workers/waterfall-api/results/verify-gpt-readonly.json` 等既有记录（§3.5.1）。
 
 ---
 
 ## 6. 四点摘要（给用户）
 
 1. **Endpoint 白名单：** 仅钉死 Preview host 上的 **精确** `GET` 路径表（§1.1）；禁止宽泛前缀；**无** write/claim/handoff。  
-2. **认证：** Bearer + **`readonly`**；scopes 仅三件套；**无真正 server-only secret → 暂停接入**。  
-3. **Sites 指令（ChatGPT Work）：** 服务端 secret → HTTPS 精确白名单 → **禁止 follow 3xx** → MCP `list_tasks` / `get_task_context`；失败禁止 mock；输出与 Preview 实数据交叉核对。  
-4. **安全 / 验收：** 普通对话独立实测；负向优先已有鉴权记录或隔离数据；Cursor 维护 Integration 状态；泄密或误写 → revoke 并停扩。  
+2. **认证：** Bearer + **`readonly`**；scopes 仅三件套；Sites server-only secret 已用于 Connector rev6。  
+3. **Sites / Connector：** rev6 普通对话真 API smoke **PASS**；失败禁止 mock。  
+4. **验收缺口：** 独立 REST 基线 **BLOCKED** → **Gate B2 正式 PASS 未达成**；下一步 = Owner 注入 Bearer → REST 基线 → 再标 PASS。  
 
-**B2.0 = IN PROGRESS** — 能力与契约已更新；Sites 适配层实测与真 token 任务读仍待完成。**Integration 未通过。**
+**B2.0 = PASS · B2.1 Connector = PASS · Gate B2 正式 PASS = 未达成 · Integration 未通过。**
