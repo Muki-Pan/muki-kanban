@@ -1,5 +1,9 @@
 # ChatGPT Actions · Waterfall GPT read-only (02D)
 
+> **废弃路径（2026-12-12）：** Custom GPT / Actions **不再**作为 ChatGPT 集成主路径。  
+> 现行路径：Plus + Sites Personal Plugin（Gate B1 PASS）。见 `docs/chatgpt-integration-reassessment.md`。  
+> 下文仅保留只读 OpenAPI **契约对照**；请勿按 Actions 流程新接入。
+
 Import **only** the readonly OpenAPI (no write operations):
 
 ```

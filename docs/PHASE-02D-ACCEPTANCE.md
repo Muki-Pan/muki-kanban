@@ -1,10 +1,11 @@
 # Waterfall 3.0 · Phase 02D Acceptance — GPT Read-only Bridge
 
-**Status:** **PASS (D1–D4 local)** · **D5 BLOCKED** (no real ChatGPT client in agent env)  
+**Status:** **PASS (D1–D4 local)** · **D5（Actions 客户端）废弃** · ChatGPT 路径改由 **Sites Personal Plugin（Gate B1 PASS）**  
 **Basis:** `docs/PHASE-02-ROADMAP.md` §5  
 **Code:** `src/openapi-readonly.js` · `GET /v1/openapi.readonly.json` · MCP scope-filtered `tools/list` · `scripts/verify-gpt-readonly.mjs`  
 **Evidence:** `workers/waterfall-api/results/verify-gpt-readonly.json`  
-**Tracker:** WAT-13
+**Tracker:** WAT-13  
+**路径再评估：** `docs/chatgpt-integration-reassessment.md` · Gate B2：`docs/gate-b2-sites-credentials.md`
 
 ---
 
@@ -29,21 +30,16 @@
 | D2 | Readonly token: all write paths `forbidden_scope` | **PASS** local |
 | D3 | OpenAPI read-only + security notes; no real tokens | **PASS** |
 | D4 | Matches 02A `readonly` template; no scope drift | **PASS** |
-| D5 | ≥1 real GPT client verification | **BLOCKED** |
+| D5 | ≥1 real GPT client verification | **SUPERSEDED** — Custom GPT / Actions **废弃**；改以 Sites Plugin 验收 |
 
-### D5 BLOCKED (explicit)
+### D5 SUPERSEDED（Actions 废弃 · 2026-12-12）
 
-This Cloud Agent **cannot** operate ChatGPT Custom GPT / Actions UI. Automated REST/MCP checks **do not** satisfy D5.
+原 D5 依赖 Custom GPT **Actions** 导入 OpenAPI。用户已验收 **Gate B1 = PASS**：ChatGPT Plus + Work/Sites **私有部署** Personal Connector Plugin，在普通对话中真实调用 MCP 工具（当时仍为 mock，**未**接 Preview API）。
 
-**Human unblock checklist**
-
-1. Owner Console → mint/use **readonly** credential; store in password manager only.  
-2. Custom GPT → Actions → import  
-   `https://waterfall-v3-preview.ezelxixineight.workers.dev/v1/openapi.readonly.json`  
-3. Auth: Bearer Authentication → paste readonly token (never into Git/chat).  
-4. Ask GPT to list Ready tasks and fetch one `agentBrief`.  
-5. Confirm claim/update are **not** available in Actions.  
-6. Tell coordinator; optional: re-run `WATERFALL_GPT_CLIENT_EVIDENCE=pass npm run verify:gpt-readonly` after attestation.
+- **不再**要求人类完成 Actions 导入清单。  
+- ChatGPT 主路径 = Sites Personal Plugin（Plus）；**暂不考虑 Business**。  
+- **B1 PASS ≠ 完整 Integration 验收**；接真 API 见 **Gate B2**（`docs/gate-b2-sites-credentials.md`）。  
+- 只读 OpenAPI（`/v1/openapi.readonly.json`）与 readonly scopes **仍保留**为 Worker 契约 / 对照，不作为 ChatGPT 客户端交付路径。
 
 ---
 
