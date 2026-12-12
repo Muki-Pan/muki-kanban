@@ -93,5 +93,5 @@
     "MCP JSON mode over POST /mcp; Bearer scopes mirror REST.",
     "cursor-mcp.example.json uses placeholders only — never commit live tokens."
   ],
-  "finishedAt": "2026-12-12T08:25:52.835Z"
+  "finishedAt": "2026-12-12T13:19:13.935Z"
 }
