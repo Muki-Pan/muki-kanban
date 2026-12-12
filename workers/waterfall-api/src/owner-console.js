@@ -1,11 +1,11 @@
-/** Minimal Owner Console — credential management only (Phase 02A). No full dashboard. */
+/** Minimal Owner Console — credentials + pending approvals (02A / 02C D-6). No full dashboard. */
 export function ownerConsoleHtml() {
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Waterfall · Owner Credentials</title>
+  <title>Waterfall · Owner</title>
   <style>
     :root {
       --bg: #0f1419;
@@ -78,9 +78,29 @@ export function ownerConsoleHtml() {
 </head>
 <body>
   <main>
-    <h1>Owner · Agent Credentials</h1>
-    <p class="sub">签发 / 列表 / 轮换 / 撤销。明文仅在签发或轮换时展示一次；请立即存入密码管理器。</p>
+    <h1>Owner · Credentials & Approvals</h1>
+    <p class="sub">签发 / 列表 / 轮换 / 撤销；待审批极简列表。明文仅在签发或轮换时展示一次；请立即存入密码管理器。</p>
     <p class="whoami" id="whoami">正在确认 Owner 身份…</p>
+
+    <section>
+      <h2>待审批</h2>
+      <div id="pendingErr" class="err" hidden></div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>任务</th>
+              <th>风险</th>
+              <th>请求方</th>
+              <th>备注</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="pendingBody"></tbody>
+        </table>
+      </div>
+      <p style="margin:0.75rem 0 0"><button type="button" id="refreshPendingBtn">刷新待审批</button></p>
+    </section>
 
     <section>
       <h2>签发</h2>
@@ -134,6 +154,7 @@ export function ownerConsoleHtml() {
 
   <script>
     const CRED = '/owner/api/credentials';
+    const PENDING = '/owner/api/approvals/pending';
     function ownerHeaders(method) {
       const h = {
         'Content-Type': 'application/json',
@@ -174,6 +195,56 @@ export function ownerConsoleHtml() {
       el.innerHTML = '未认证为 Owner。请经 Cloudflare Access 打开 /owner（身份接口为 /owner/api/me）。本地需 WATERFALL_ENV=local + sessionStorage.wf_owner_bearer。';
       el.className = 'whoami err';
       return false;
+    }
+
+    async function loadPending() {
+      const err = document.getElementById('pendingErr');
+      err.hidden = true;
+      const r = await api('GET', PENDING);
+      if (r.status !== 200) {
+        err.hidden = false;
+        err.textContent = (r.data && r.data.error) || ('HTTP ' + r.status);
+        return;
+      }
+      const tb = document.getElementById('pendingBody');
+      tb.innerHTML = '';
+      const rows = r.data.approvals || [];
+      if (!rows.length) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td colspan="5" style="color:var(--muted)">暂无待审批</td>';
+        tb.appendChild(tr);
+        return;
+      }
+      for (const a of rows) {
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td><strong>' + escapeHtml(a.taskTitle || a.subjectId) + '</strong><br><code>' +
+          escapeHtml(a.subjectId) + '</code></td>' +
+          '<td>' + escapeHtml(a.taskRisk || '—') + '</td>' +
+          '<td>' + escapeHtml(a.requestedBy || '—') + '</td>' +
+          '<td>' + escapeHtml(a.note || '—') + '</td>' +
+          '<td class="row-actions"></td>';
+        const actions = tr.querySelector('.row-actions');
+        const okBtn = document.createElement('button');
+        okBtn.textContent = '批准';
+        okBtn.className = 'primary';
+        okBtn.onclick = () => decide(a.id, 'approve');
+        const noBtn = document.createElement('button');
+        noBtn.textContent = '拒绝';
+        noBtn.className = 'danger';
+        noBtn.onclick = () => decide(a.id, 'reject');
+        actions.append(okBtn, noBtn);
+        tb.appendChild(tr);
+      }
+    }
+
+    async function decide(id, verb) {
+      const r = await api('POST', '/v1/approvals/' + encodeURIComponent(id) + '/' + verb, { note: verb });
+      if (r.status !== 200) {
+        alert((r.data && r.data.error) || 'decide failed');
+        return;
+      }
+      await loadPending();
     }
 
     async function loadList() {
@@ -267,10 +338,14 @@ export function ownerConsoleHtml() {
       document.getElementById('tokenDialog').close();
     };
     document.getElementById('refreshBtn').onclick = () => loadList();
+    document.getElementById('refreshPendingBtn').onclick = () => loadPending();
 
     (async () => {
       const ok = await loadMe();
-      if (ok) await loadList();
+      if (ok) {
+        await loadPending();
+        await loadList();
+      }
     })();
   </script>
 </body>

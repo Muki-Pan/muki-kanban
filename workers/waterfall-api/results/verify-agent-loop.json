@@ -1,0 +1,323 @@
+{
+  "phase": "02C",
+  "mode": "local",
+  "verified": [
+    {
+      "name": "C0.health_02C",
+      "detail": {
+        "status": "ok",
+        "service": "waterfall-v3-preview",
+        "phase": "02C",
+        "sot": "d1",
+        "mcp": "/mcp",
+        "agentLoop": {
+          "claim": "POST /v1/tasks/{id}/claim",
+          "renew": "POST /v1/tasks/{id}/claim/renew",
+          "pendingApprovals": "GET /owner/api/approvals/pending"
+        },
+        "kanban": [
+          "Backlog",
+          "Ready",
+          "In Progress",
+          "Review",
+          "Done"
+        ]
+      }
+    },
+    {
+      "name": "C0.error_catalog",
+      "detail": {
+        "n": 15
+      }
+    },
+    {
+      "name": "C1.claim_mutex",
+      "detail": {
+        "a": 200,
+        "b": 409,
+        "be": "already_claimed"
+      }
+    },
+    {
+      "name": "C1.loser_cannot_renew",
+      "detail": {
+        "ok": false,
+        "code": 403,
+        "error": "not_claim_holder"
+      }
+    },
+    {
+      "name": "C4.evidence_write",
+      "detail": {
+        "id": "evd_4eba2b85ecb4412e"
+      }
+    },
+    {
+      "name": "C4.handoff_release",
+      "detail": {
+        "status": "Ready"
+      }
+    },
+    {
+      "name": "C4.brief_handoff_and_budget",
+      "detail": {
+        "len": 635,
+        "handoff": {
+          "done": [
+            "claimed",
+            "evidence"
+          ],
+          "next": [
+            "peer continues"
+          ],
+          "risks": [
+            "none"
+          ]
+        },
+        "evidenceN": 1
+      }
+    },
+    {
+      "name": "C2.initial_claim",
+      "detail": {
+        "holder": "agent_cursor"
+      }
+    },
+    {
+      "name": "C2.expired_reclaim",
+      "detail": {
+        "id": "task_lease_recovery",
+        "projectId": "proj_waterfall_v3",
+        "phaseId": "phase_01b",
+        "title": "Claim lease expiry recovery",
+        "body": "Expired claim can be taken by another agent.",
+        "status": "In Progress",
+        "priority": "P2",
+        "blocked": false,
+        "blockedReason": null,
+        "claimHolder": "agent_codex",
+        "claimVersion": 2,
+        "claimExpiresAt": "2026-12-12T09:12:18.982Z",
+        "risk": "normal",
+        "githubIssueId": null,
+        "acceptance": [
+          "expired claim reclaimable"
+        ],
+        "requirements": [
+          "claim_expires_at enforced"
+        ],
+        "createdAt": "2026-12-11T00:00:00.000Z",
+        "updatedAt": "2026-12-12T08:12:18.982Z"
+      }
+    },
+    {
+      "name": "C2.renew",
+      "detail": {
+        "expires": "2026-12-12T09:12:18.991Z"
+      }
+    },
+    {
+      "name": "C3.setup_claim_normal",
+      "detail": "In Progress"
+    },
+    {
+      "name": "C3.approval_request",
+      "detail": {
+        "id": "apr_d47387ebd78c4287"
+      }
+    },
+    {
+      "name": "C3.owner_pending_list",
+      "detail": {
+        "n": 1
+      }
+    },
+    {
+      "name": "C3.agent_no_pending",
+      "detail": {
+        "ok": false,
+        "code": 403,
+        "error": "owner_only"
+      }
+    },
+    {
+      "name": "C3.blocked_claim",
+      "detail": {
+        "ok": false,
+        "code": 409,
+        "error": "task_blocked"
+      }
+    },
+    {
+      "name": "C3.lock_setup",
+      "detail": {
+        "id": "apr_45d0ca32ff4c410f"
+      }
+    },
+    {
+      "name": "C3.pending_blocks_status",
+      "detail": {
+        "ok": false,
+        "code": 403,
+        "error": "approval_lock_active"
+      }
+    },
+    {
+      "name": "C3.owner_clear_block_for_high_risk_test",
+      "detail": false
+    },
+    {
+      "name": "C3.high_risk_or_pending_blocks_done",
+      "detail": {
+        "ok": false,
+        "code": 403,
+        "error": "approval_lock_active"
+      }
+    },
+    {
+      "name": "C3.agent_cannot_approve",
+      "detail": {
+        "ok": false,
+        "code": 403,
+        "error": "agent_cannot_approve"
+      }
+    },
+    {
+      "name": "C3.owner_approve",
+      "detail": {
+        "status": "approved"
+      }
+    },
+    {
+      "name": "C3.after_approve_status_attempt",
+      "detail": {
+        "ok": true,
+        "task": {
+          "id": "task_risky_migrate",
+          "projectId": "proj_waterfall_v3",
+          "phaseId": "phase_01b",
+          "title": "High-risk approval gate",
+          "body": "Agents request approval; cannot self-approve or bypass via PATCH.",
+          "status": "Review",
+          "priority": "P0",
+          "blocked": false,
+          "blockedReason": null,
+          "claimHolder": "agent_cursor",
+          "claimVersion": 1,
+          "claimExpiresAt": "2026-12-12T09:12:19.058Z",
+          "risk": "high",
+          "githubIssueId": null,
+          "acceptance": [
+            "agent approve 403",
+            "PATCH status while pending 403",
+            "owner approve clears lock"
+          ],
+          "requirements": [
+            "Human-only approve",
+            "No status mutation under approval lock"
+          ],
+          "createdAt": "2026-12-11T00:00:00.000Z",
+          "updatedAt": "2026-12-12T08:12:19.097Z"
+        }
+      }
+    },
+    {
+      "name": "C3.high_risk_status_after_approved",
+      "detail": {
+        "ok": true,
+        "task": {
+          "id": "task_risky_migrate",
+          "projectId": "proj_waterfall_v3",
+          "phaseId": "phase_01b",
+          "title": "High-risk approval gate",
+          "body": "Agents request approval; cannot self-approve or bypass via PATCH.",
+          "status": "Review",
+          "priority": "P0",
+          "blocked": false,
+          "blockedReason": null,
+          "claimHolder": "agent_cursor",
+          "claimVersion": 1,
+          "claimExpiresAt": "2026-12-12T09:12:19.058Z",
+          "risk": "high",
+          "githubIssueId": null,
+          "acceptance": [
+            "agent approve 403",
+            "PATCH status while pending 403",
+            "owner approve clears lock"
+          ],
+          "requirements": [
+            "Human-only approve",
+            "No status mutation under approval lock"
+          ],
+          "createdAt": "2026-12-11T00:00:00.000Z",
+          "updatedAt": "2026-12-12T08:12:19.097Z"
+        }
+      }
+    },
+    {
+      "name": "C3.gpt_readonly_no_claim",
+      "detail": {
+        "error": "forbidden_scope",
+        "required": "tasks:claim"
+      }
+    },
+    {
+      "name": "preview.health",
+      "detail": {
+        "name": "preview.health",
+        "ok": true,
+        "phase": "02B",
+        "sot": "d1"
+      }
+    },
+    {
+      "name": "preview.mcp_unauth_401",
+      "detail": {
+        "name": "preview.mcp_unauth_401",
+        "ok": true,
+        "status": 401
+      }
+    },
+    {
+      "name": "preview.full_loop_skipped",
+      "detail": {
+        "name": "preview.full_loop_skipped",
+        "ok": true,
+        "detail": "No WATERFALL_CURSOR_TOKEN/CODEX in env; local loop is authoritative."
+      }
+    },
+    {
+      "name": "C5.no_token_leak_in_results",
+      "detail": {
+        "blobHasWf": false
+      }
+    }
+  ],
+  "failed": [],
+  "notes": [
+    "Local C1–C5 agent-loop PASS path executed against fresh D1.",
+    "Desktop Cursor MCP not required; Cloud Agents / local verify are SoT for 02C.",
+    "Preview smoke: health + MCP unauth only. Inject executor tokens via env for remote claim mutex."
+  ],
+  "preview": {
+    "base": "https://waterfall-v3-preview.ezelxixineight.workers.dev",
+    "checks": [
+      {
+        "name": "preview.health",
+        "ok": true,
+        "phase": "02B",
+        "sot": "d1"
+      },
+      {
+        "name": "preview.mcp_unauth_401",
+        "ok": true,
+        "status": 401
+      },
+      {
+        "name": "preview.full_loop_skipped",
+        "ok": true,
+        "detail": "No WATERFALL_CURSOR_TOKEN/CODEX in env; local loop is authoritative."
+      }
+    ]
+  }
+}

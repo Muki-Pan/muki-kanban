@@ -47,6 +47,46 @@ async function pendingApproval(db, taskId) {
     .first();
 }
 
+async function hasApprovedApproval(db, taskId) {
+  return db
+    .prepare(
+      `SELECT id FROM approvals WHERE subject_type = 'task' AND subject_id = ? AND status = 'approved' LIMIT 1`
+    )
+    .bind(taskId)
+    .first();
+}
+
+/** Owner Console (02C D-6): pending approvals only — not a full board. */
+export async function listPendingApprovals(db, actor) {
+  if (actor.kind !== 'owner') return { ok: false, code: 403, error: 'owner_only' };
+  const { results } = await db
+    .prepare(
+      `SELECT a.id, a.subject_type, a.subject_id, a.status, a.requested_by, a.note, a.created_at,
+              t.title AS task_title, t.risk AS task_risk, t.status AS task_status
+       FROM approvals a
+       LEFT JOIN tasks t ON t.id = a.subject_id AND a.subject_type = 'task'
+       WHERE a.status = 'pending'
+       ORDER BY a.created_at ASC
+       LIMIT 100`
+    )
+    .all();
+  return {
+    ok: true,
+    approvals: (results || []).map((row) => ({
+      id: row.id,
+      subjectType: row.subject_type,
+      subjectId: row.subject_id,
+      status: row.status,
+      requestedBy: row.requested_by,
+      note: row.note,
+      createdAt: row.created_at,
+      taskTitle: row.task_title || null,
+      taskRisk: row.task_risk || null,
+      taskStatus: row.task_status || null,
+    })),
+  };
+}
+
 async function writeEvent(db, taskId, type, actor, payload) {
   await db
     .prepare(
@@ -228,8 +268,12 @@ export async function updateTask(db, taskId, actor, patch) {
     }
   }
 
-  if (actor.kind === 'agent' && patch.status === 'Done' && task.risk === 'high') {
-    return { ok: false, code: 403, error: 'high_risk_requires_human_approval' };
+  // C3: high-risk status changes require at least one approved approval (agents only).
+  if (actor.kind === 'agent' && patch.status !== undefined && task.risk === 'high') {
+    const approved = await hasApprovedApproval(db, taskId);
+    if (!approved) {
+      return { ok: false, code: 403, error: 'high_risk_requires_human_approval' };
+    }
   }
 
   // Agents must not bypass approval by setting blocked=false.

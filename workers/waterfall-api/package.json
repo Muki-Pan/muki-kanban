@@ -2,7 +2,7 @@
   "name": "waterfall-api",
   "version": "0.1.0",
   "private": true,
-  "description": "Waterfall 3.0 Worker + D1 (Phase 02B MCP + credentials)",
+  "description": "Waterfall 3.0 Worker + D1 (Phase 02C agent loop + MCP + credentials)",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --local --port 8788",
@@ -12,6 +12,7 @@
     "verify:auth-jwt": "node scripts/verify-auth-jwt.mjs",
     "verify:cred-manager": "node scripts/verify-cred-manager.mjs",
     "verify:mcp": "node scripts/verify-mcp.mjs",
+    "verify:agent-loop": "node scripts/verify-agent-loop.mjs",
     "rotate:remote": "node scripts/rotate-remote-credentials.mjs",
     "rotate:remote-live": "node scripts/remote-rotate-live.mjs",
     "verify:remote-security": "node scripts/verify-remote-security.mjs",

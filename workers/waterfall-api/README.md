@@ -1,6 +1,6 @@
-# waterfall-api (Phase 02A)
+# waterfall-api (Phase 02C)
 
-Cloudflare Worker + D1. Phase 02A: Owner credential management under Access-aligned `/owner`.
+Cloudflare Worker + D1. Agent-first SoT: credentials (02A), MCP `/mcp` (02B), hardened agent loop (02C).
 
 ## Local
 
@@ -10,11 +10,26 @@ npm install
 npx wrangler d1 migrations apply waterfall-v3-preview --local -y
 npx wrangler d1 execute waterfall-v3-preview --local --file=./seeds/seed.sql -y
 npx wrangler d1 execute waterfall-v3-preview --local --file=./seeds/seed.local-credentials.sql -y
-npm run verify:cred-manager
+npm run verify:agent-loop
+npm run verify:mcp
 npm run verify:local
 ```
 
-## Owner credentials
+## Agent loop (02C)
+
+| Step | Method | Path |
+|------|--------|------|
+| Claim | POST | `/v1/tasks/:id/claim` |
+| Renew | POST | `/v1/tasks/:id/claim/renew` |
+| Evidence | POST | `/v1/tasks/:id/evidence` |
+| Handoff | POST | `/v1/tasks/:id/handoff` |
+| Request approval | POST | `/v1/tasks/:id/approvals` |
+| Decide (owner) | POST | `/v1/approvals/:id/approve\|reject` |
+| Pending list (owner) | GET | `/owner/api/approvals/pending` |
+
+Error codes: `src/errors.js`. High-risk **status** changes need an **approved** approval; pending approvals lock status/priority/risk mutations (`approval_lock_active`).
+
+## Owner credentials (02A)
 
 | Method | Path | Notes |
 |--------|------|-------|
@@ -22,24 +37,22 @@ npm run verify:local
 | POST | `/owner/api/credentials` | mint; `X-Waterfall-Owner: 1`; token once; `no-store` |
 | POST | `/owner/api/credentials/:id/rotate` | D-1 same id new hash |
 | POST | `/owner/api/credentials/:id/revoke` | keep row |
-| GET | `/owner/api/me` | Owner identity (Access path; not `/v1/me`) |
+| GET | `/owner/api/me` | Owner identity |
 | — | `/v1/credentials*` | **410 moved** |
 
-Auth: remote Owner = Access JWT + `OWNER_EMAIL_ALLOWLIST` only. `OWNER_DEV_TOKEN` only if `WATERFALL_ENV=local`.  
-D-4: independent revoke then mint (no batch reissue).
+Auth: remote Owner = Access JWT + `OWNER_EMAIL_ALLOWLIST` only. `OWNER_DEV_TOKEN` only if `WATERFALL_ENV=local`.
 
-Console: `GET /owner`. Templates: `executor` / `readonly`. Reserved scopes never granted.
+Console: `GET /owner` — credentials + pending approvals (not a kanban).
 
-## MCP (Phase 02B)
+## MCP (02B)
 
 - Remote: `POST https://waterfall-v3-preview.ezelxixineight.workers.dev/mcp` with `Authorization: Bearer <agent>`  
 - Tools (7): `list_tasks`, `get_task_context`, `claim_task`, `update_task`, `add_evidence`, `add_handoff`, `request_approval`  
-- Local verify: `npm run verify:mcp`  
-- Cursor example: `cursor-mcp.example.json` (placeholders only)  
-- Optional stdio: `scripts/mcp-stdio.mjs` → same `/mcp`
+- Renew remains REST (`/claim/renew`) to stay within the 7-tool cap  
+- Cursor example: `cursor-mcp.example.json` (placeholders). Desktop reachability of `workers.dev` is out of band.
 
 ## Remote
 
 https://waterfall-v3-preview.ezelxixineight.workers.dev
 
-Deploy same free Worker+D1 (no reseed). Keep `kanban.muki.work` untouched. Access gates `/owner*` only; `/mcp` and `/v1/*` use Agent Bearer.
+Deploy same free Worker+D1 (no credential reseed). Keep `kanban.muki.work` untouched. Access gates `/owner*` only; `/mcp` and `/v1/*` use Agent Bearer.

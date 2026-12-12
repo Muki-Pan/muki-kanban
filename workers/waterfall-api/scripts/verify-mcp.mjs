@@ -120,7 +120,11 @@ async function main() {
 
   try {
     const health = await fetch(`${BASE}/health`).then((r) => r.json());
-    assert(health.phase === '02B' && health.mcp === '/mcp', 'health.phase_02B', health);
+    assert(
+      (health.phase === '02B' || health.phase === '02C') && health.mcp === '/mcp',
+      'health.phase_mcp',
+      health
+    );
 
     const noAuth = await fetch(`${BASE}/mcp`, {
       method: 'POST',
