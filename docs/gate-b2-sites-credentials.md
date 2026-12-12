@@ -1,12 +1,12 @@
 # Gate B2 · Sites 适配层接 Preview 只读 API
 
-**状态：** **B2.0 = PASS** · **B2.1 Connector rev6 smoke = PASS** · **Gate B2 正式 PASS = 未达成**（独立 REST 基线 **BLOCKED**）  
+**状态：** **B2.0 = PASS** · **B2.1 Connector rev6 smoke = PASS** · **独立 REST 基线 = PASS** · **Gate B2 正式 PASS = PASS**（2026-12-12 21:15 Asia/Shanghai）  
 **日期：** 2026-12-12（Asia/Shanghai）  
 **前置：** Gate B1 = **PASS**（见 `docs/chatgpt-integration-reassessment.md`）  
 **环境：** 复用现有 Preview — **不**扩大 scopes、**不**开放写权限、**不**重建数据库  
 **Preview 基址（钉死）：** `https://waterfall-v3-preview.ezelxixineight.workers.dev`
 
-> **明确声明：** Connector revision 6 已在普通 ChatGPT 对话中调用真 API（无 mock）。**这不等于 Gate B2 正式 PASS**：仍缺独立 Preview REST 采样（readonly Bearer）及 REST↔Connector 交叉核对。Business **deferred**；Actions **abandoned**；Integration **未通过**。
+> **明确声明：** Gate B2 = **PASS**（Connector 真 API + 独立 REST + 交叉核对）。**仍 ≠** 完整 Integration acceptance（B3+）。Business **deferred**；Actions **abandoned**；无 Worker/D1/scopes/写权限变更。
 
 ---
 
@@ -20,14 +20,16 @@
 | B2.0 | **PASS** — Sites **server-only secrets** + **outbound HTTPS** + Preview `/health` + 只读契约 |
 | B2.1 Connector rev6 | **PASS** — `get_me` / `list_tasks(Ready)` / `get_task_context` 返回真数据（非 mock） |
 | Preview `/health` | HTTP 200，`status=ok`，`phase=02D`，`sot=d1` |
-| 独立 D1 SoT 交叉核对 | Ready 两行 id/title/status 与 Connector **一致**（**不是** REST 基线） |
+| 独立 D1 SoT 交叉核对 | Ready 两行 id/title/status 与 Connector **一致** |
+| 独立 Preview REST 基线 | **PASS** — `WATERFALL_READONLY_TOKEN`；`GET /v1/me` + `GET /v1/tasks`（Ready：`task_impl_claim`、`task_lease_recovery`） |
+| REST 只读负向 | claim / PATCH → **403** `forbidden_scope` |
+| **Gate B2 正式 PASS** | **PASS** — §4.1 全过（2026-12-12 21:15 Asia/Shanghai） |
 
-### 尚未确认 / BLOCKED
+### 仍未完成（非 B2 阻塞）
 
 | 项 | 说明 |
 |----|------|
-| 独立 Preview REST 基线 | agent 环境无 readonly Bearer → REST 表 PLACEHOLDER |
-| **Gate B2 正式 PASS** | §4.1 未全过 — 退出条件含 REST/Console 独立采样 |
+| 完整 Integration（B3+） | 多工具稳定性、轮换演练、监控、生产域名等 |
 | Plus Secret UI | Owner 可选确认项（Connector 已持有 secret） |
 
 ### 约束与复用原则
@@ -343,7 +345,7 @@ Sites / MCP 工具输出的任务字段，必须与 **同一 Preview** 上**实�
 7. **无扩权 / 无重建：** 未改 scope 模板、未开放写、未重建 D1、未新建付费依赖。  
 8. **可重复：** 至少两次独立对话或两次 tool 调用得到一致的非空 `tasks`（或与 Preview 当前种子一致的稳定集合）。
 
-> **当前（2026-12-12）：** B2.0 + B2.1 Connector smoke + D1 SoT 交叉核对已过；**§4.1 第 6 项仍缺独立 REST/Console 采样** → **Gate B2 正式 PASS = 未达成**。不得用 Connector 或 D1 行冒充 REST 基线。
+> **当前（2026-12-12 21:15 Asia/Shanghai）：** §4.1 **全部满足** → **Gate B2 正式 PASS = PASS**。仍 ≠ Integration（见 §4.3）。
 
 ### 4.1.1 B2.1 Connector rev6 验收记录（Connector 侧 · 非 REST）
 
@@ -361,7 +363,8 @@ Project store：`docs/gate-b2-connector-evidence.md`（用户交付物）。
 | 核对 | 结果 | 说明 |
 |------|------|------|
 | Connector ↔ D1 SoT | **PASS** | `wrangler d1 execute --remote`；同 id title/status 一致 |
-| Connector ↔ REST | **BLOCKED** | 无 Bearer；REST PLACEHOLDER 未填 |
+| Connector ↔ REST | **PASS** | `WATERFALL_READONLY_TOKEN`；Ready：`task_impl_claim` / `task_lease_recovery` 同 title/status |
+| REST 只读负向 | **PASS** | claim → 403 `forbidden_scope`；PATCH → 403 `forbidden_scope` |
 
 Project store：`docs/gate-b2-acceptance-baseline.md`。
 
@@ -385,7 +388,7 @@ Project store：`docs/gate-b2-acceptance-baseline.md`。
 
 - 完整 Integration 验收（多工具稳定性、轮换演练、监控告警、生产域名等）→ **后续 Gate**。  
 - Issues 镜像、Kanban UI、executor 经 ChatGPT 写路径 → **不做**（写仍归 Cursor/Codex）。  
-- **再次强调：B2.1 Connector PASS + D1 交叉核对 ≠ Gate B2 正式 PASS；缺独立 REST 基线前不得标 B2 PASS；Integration 未完成。**
+- **再次强调：Gate B2 PASS ≠ 完整 Integration acceptance（B3+）。** 无 Business、无 Actions、无 scopes/写权限扩大、无 Worker/D1/prod 变更。
 
 ---
 
@@ -396,23 +399,25 @@ Project store：`docs/gate-b2-acceptance-baseline.md`。
 1. Preview `/health` → `phase: "02D"`。  
 2. Sites server-only secret + Connector revision 6 部署。  
 3. 普通 ChatGPT 对话：`get_me` / `list_tasks` / `get_task_context` 真 API smoke **PASS**。  
-4. 独立 D1 SoT 交叉核对 Ready 两行 **PASS**（非 REST）。
+4. 独立 D1 SoT 交叉核对 Ready 两行 **PASS**。  
+5. Owner 注入 Cloud Agent secret `WATERFALL_READONLY_TOKEN`（明文未落档）。  
+6. 独立 REST：`GET /v1/me` + `GET /v1/tasks`（含 Ready）→ 基线填满；REST↔Connector↔D1 **PASS**。  
+7. REST 负向：claim / PATCH → **403** `forbidden_scope`。  
+8. **Gate B2 = PASS**（仍 ≠ Integration）。
 
-### 仍待（解锁 Gate B2 正式 PASS）
+### 下一阶段（非本 Gate）
 
-1. 将 readonly Bearer（`agent_gpt_02a_readonly`）注入 Cloud Agent secret / 本地私有 env（**勿贴聊天**）。  
-2. 独立 REST：`GET /v1/me` + `GET /v1/tasks` → 填满 Project store REST PLACEHOLDER。  
-3. REST ↔ Connector 同 id title/status 交叉核对。  
-4. **仅当 §4.1 全过** 才标 Gate B2 = PASS。  
-5. 负向继续优先复用 `workers/waterfall-api/results/verify-gpt-readonly.json` 等既有记录（§3.5.1）。
+1. B3+ Integration（稳定性、轮换演练、监控等）— **未开始**。  
+2. Dashboard / Owner UI 可见面（产品偏好）。  
+3. 负向继续优先复用 `workers/waterfall-api/results/verify-gpt-readonly.json` 等既有记录（§3.5.1）。
 
 ---
 
 ## 6. 四点摘要（给用户）
 
 1. **Endpoint 白名单：** 仅钉死 Preview host 上的 **精确** `GET` 路径表（§1.1）；禁止宽泛前缀；**无** write/claim/handoff。  
-2. **认证：** Bearer + **`readonly`**；scopes 仅三件套；Sites server-only secret 已用于 Connector rev6。  
+2. **认证：** Bearer + **`readonly`**；scopes 仅三件套；Sites server-only secret + Cloud Agent `WATERFALL_READONLY_TOKEN`。  
 3. **Sites / Connector：** rev6 普通对话真 API smoke **PASS**；失败禁止 mock。  
-4. **验收缺口：** 独立 REST 基线 **BLOCKED** → **Gate B2 正式 PASS 未达成**；下一步 = Owner 注入 Bearer → REST 基线 → 再标 PASS。  
+4. **Gate B2 = PASS** — 独立 REST 基线 + 交叉核对齐；**Integration 未通过**（B3+）。  
 
-**B2.0 = PASS · B2.1 Connector = PASS · Gate B2 正式 PASS = 未达成 · Integration 未通过。**
+**B2.0 = PASS · B2.1 Connector = PASS · Gate B2 正式 PASS = PASS · Integration 未通过。**
