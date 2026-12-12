@@ -1,0 +1,34 @@
+# ChatGPT Actions · Waterfall GPT read-only (02D)
+
+Import **only** the readonly OpenAPI (no write operations):
+
+```
+https://waterfall-v3-preview.ezelxixineight.workers.dev/v1/openapi.readonly.json
+```
+
+Local:
+
+```
+http://127.0.0.1:8788/v1/openapi.readonly.json
+```
+
+## Auth
+
+- Authentication type: **API Key** or **Bearer** (platform-dependent label)
+- Header: `Authorization: Bearer <READONLY_TOKEN>`
+- Token source: Owner Console → template **`readonly`** → password manager  
+- **Never** commit or paste the token into this repo / chat
+
+## Allowed operations
+
+- `GET /v1/me`
+- `GET /v1/tasks`
+- `GET /v1/tasks/{taskId}/context`
+
+## Forbidden (must not appear in the imported schema)
+
+Claim, renew, PATCH task, evidence write, handoff write, approvals, Owner credential APIs.
+
+## Scope matrix (02A locked)
+
+`tasks:read` · `evidence:read` · `handoff:read`

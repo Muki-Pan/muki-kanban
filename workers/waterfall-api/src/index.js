@@ -21,6 +21,7 @@ import {
 } from './credentials.js';
 import { ownerConsoleHtml } from './owner-console.js';
 import { handleMcp } from './mcp.js';
+import { openApiFull, openApiReadonly } from './openapi-readonly.js';
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -147,9 +148,10 @@ export default {
       return json({
         status: 'ok',
         service: 'waterfall-v3-preview',
-        phase: '02C',
+        phase: '02D',
         sot: 'd1',
         mcp: '/mcp',
+        openapiReadonly: '/v1/openapi.readonly.json',
         agentLoop: {
           claim: 'POST /v1/tasks/{id}/claim',
           renew: 'POST /v1/tasks/{id}/claim/renew',
@@ -319,66 +321,14 @@ export default {
       return json(result, result.ok ? 200 : result.code);
     }
 
+    if (request.method === 'GET' && pathname === '/v1/openapi.readonly.json') {
+      return json(openApiReadonly(url.origin));
+    }
+
     if (request.method === 'GET' && pathname === '/v1/openapi.json') {
-      return json(openApiStub(url.origin));
+      return json(openApiFull(url.origin));
     }
 
     return json({ error: 'not_found', path: pathname }, 404);
   },
 };
-
-function openApiStub(origin) {
-  return {
-    openapi: '3.1.0',
-    info: {
-      title: 'Waterfall 3.0 Preview API',
-      version: '0.3.0',
-      description:
-        'Phase 02C: Agent loop (claim/lease/renew/evidence/handoff/approval) + MCP /mcp. GPT scopes remain read-only.',
-    },
-    servers: [{ url: origin }],
-    paths: {
-      '/mcp': {
-        post: {
-          operationId: 'mcpJsonRpc',
-          description: 'MCP Streamable HTTP JSON mode (tools/list, tools/call). Bearer agent token.',
-          responses: { '200': { description: 'JSON-RPC' } },
-        },
-      },
-      '/owner/api/credentials': {
-        get: { operationId: 'listCredentials', responses: { '200': { description: 'OK' } } },
-        post: {
-          operationId: 'mintCredential',
-          responses: { '200': { description: 'OK once with token; Cache-Control no-store' } },
-        },
-      },
-      '/owner/api/credentials/{id}/rotate': {
-        post: { operationId: 'rotateCredential', responses: { '200': { description: 'OK once with token' } } },
-      },
-      '/owner/api/credentials/{id}/revoke': {
-        post: { operationId: 'revokeCredential', responses: { '200': { description: 'OK' } } },
-      },
-      '/owner/api/approvals/pending': {
-        get: {
-          operationId: 'listPendingApprovals',
-          description: 'Owner-only minimal pending approval list (Phase 02C D-6).',
-          responses: { '200': { description: 'OK' } },
-        },
-      },
-      '/v1/tasks': { get: { operationId: 'listTasks', responses: { '200': { description: 'OK' } } } },
-      '/v1/tasks/{taskId}/claim': {
-        post: { operationId: 'claimTask', responses: { '200': { description: 'OK' }, '409': { description: 'already_claimed' } } },
-      },
-      '/v1/tasks/{taskId}/claim/renew': {
-        post: { operationId: 'renewClaim', responses: { '200': { description: 'OK' } } },
-      },
-      '/v1/tasks/{taskId}/context': {
-        get: { operationId: 'getTaskContext', responses: { '200': { description: 'OK' } } },
-      },
-    },
-    components: {
-      securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer' } },
-    },
-    security: [{ bearerAuth: [] }],
-  };
-}

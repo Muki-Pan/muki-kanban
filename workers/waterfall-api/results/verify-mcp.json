@@ -8,9 +8,10 @@
       "detail": {
         "status": "ok",
         "service": "waterfall-v3-preview",
-        "phase": "02C",
+        "phase": "02D",
         "sot": "d1",
         "mcp": "/mcp",
+        "openapiReadonly": "/v1/openapi.readonly.json",
         "agentLoop": {
           "claim": "POST /v1/tasks/{id}/claim",
           "renew": "POST /v1/tasks/{id}/claim/renew",
@@ -92,5 +93,5 @@
     "MCP JSON mode over POST /mcp; Bearer scopes mirror REST.",
     "cursor-mcp.example.json uses placeholders only — never commit live tokens."
   ],
-  "finishedAt": "2026-12-12T08:13:08.785Z"
+  "finishedAt": "2026-12-12T08:25:52.835Z"
 }

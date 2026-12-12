@@ -1,6 +1,7 @@
 /**
- * Phase 02B — thin MCP JSON-RPC over HTTP (Streamable-HTTP JSON mode).
- * Same D1 SoT as REST; Bearer agent auth + existing scopes. No OAuth this phase.
+ * Phase 02B/02D — thin MCP JSON-RPC over HTTP (Streamable-HTTP JSON mode).
+ * Same D1 SoT as REST; Bearer agent auth + existing scopes.
+ * 02D: tools/list is filtered to scopes the actor actually holds (readonly → read tools only).
  */
 import { resolveActor, requireScope } from './auth.js';
 import {
@@ -226,7 +227,7 @@ async function handleRpc(env, actor, msg) {
       rpcResult(id, {
         protocolVersion: params?.protocolVersion || '2024-11-05',
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'waterfall-v3-preview', version: '0.3.0', phase: '02C' },
+        serverInfo: { name: 'waterfall-v3-preview', version: '0.4.0', phase: '02D' },
       })
     );
   }
@@ -240,7 +241,11 @@ async function handleRpc(env, actor, msg) {
   }
 
   if (method === 'tools/list') {
-    return mcpJson(rpcResult(id, { tools: MCP_TOOL_DEFS }));
+    const tools =
+      actor.kind === 'owner'
+        ? MCP_TOOL_DEFS
+        : MCP_TOOL_DEFS.filter((t) => requireScope(actor, TOOL_SCOPE[t.name]));
+    return mcpJson(rpcResult(id, { tools }));
   }
 
   if (method === 'tools/call') {
@@ -268,10 +273,11 @@ export async function handleMcp(env, request) {
     // Stateless JSON mode: no SSE stream. Advertise briefly for probes.
     return mcpJson({
       name: 'waterfall-v3-preview',
-      phase: '02C',
+      phase: '02D',
       transport: 'streamable-http-json',
       tools: MCP_TOOL_DEFS.map((t) => t.name),
       auth: 'Authorization: Bearer <agent_token>',
+      note: 'tools/list is scope-filtered per credential (readonly → list_tasks, get_task_context)',
     });
   }
 
