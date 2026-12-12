@@ -235,13 +235,13 @@ UI 列表列：身份（name/id）、权限（scopes）、创建时间、最近�
 
 ---
 
-## 10. 后续相位建议（2026-12-12 · Gate B2 未正式 PASS）
+## 10. 后续相位建议（2026-12-12 · Gate B2 PASS）
 
-**当前：** Phase 02A–02D 代码闸门已交付；ChatGPT Sites 路径 B1 / B2.0 / B2.1 Connector rev6 smoke 已过；**Gate B2 正式 PASS 仍缺独立 Preview REST 基线**（readonly Bearer）。
+**当前：** Phase 02A–02D 代码闸门已交付；ChatGPT Sites 路径 **Gate B2 = PASS**（B1 / B2.0 / B2.1 Connector + 独立 REST 基线 + 交叉核对）。**仍 ≠** 完整 Integration（B3+）。
 
 | 优先级 | 下一步 | 说明 |
 |--------|--------|------|
-| **P0（解锁 B2）** | Owner 注入 `WATERFALL_READONLY_TOKEN` → 独立 REST 采样 → 填 baseline → 标 **Gate B2 PASS** | 无 Worker/D1/scopes 变更；仍 ≠ Integration |
+| **P0（下一闸门）** | **B3+ Integration** 规划：多工具稳定性、凭证轮换演练、失败面、文档化运维 | 不扩大 GPT scopes；不改 Worker/D1 除非契约 bug |
 | **P1（产品可见）** | **Dashboard / Owner UI 可见面** | 偏好：尽快有可见产品面；可与 API 工作并行，非完整 Kanban SaaS |
 | **P1（Agent 侧）** | Cursor MCP 配置绿灯 + 可选 `SKILL.md` 协议说明 | 复用 Preview `/mcp` + executor/readonly；不扩大 GPT scopes |
 | **Deferred** | Business MCP、Issues 镜像、生产切流、写路径经 ChatGPT | 保持冻结 |

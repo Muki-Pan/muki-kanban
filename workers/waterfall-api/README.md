@@ -26,7 +26,7 @@ npm run verify:local
 - Gate B1 (**PASS** 2026-12-12): Plus + Sites Personal Plugin 可真实调 MCP  
 - Gate B2.0 (**PASS**): Sites server secrets / outbound HTTPS / Preview `/health` / 只读契约  
 - Gate B2.1 Connector rev6 (**PASS**): 普通对话真 API `get_me` / `list_tasks` / `get_task_context`（无 mock）  
-- Gate B2 正式 PASS: **未达成** — 独立 REST 基线 **BLOCKED**（无 readonly Bearer）；Integration **未**通过
+- Gate B2 正式 PASS: **PASS**（2026-12-12）— 独立 REST 基线 + REST↔Connector↔D1 交叉核对；Integration **未**通过（B3+）
 
 ## Agent loop (02C)
 

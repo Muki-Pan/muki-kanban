@@ -15,13 +15,13 @@
 | **Gate B2.0** | **PASS**（能力/契约就绪 · 2026-12-12） |
 | **Gate B2.1 · Connector rev6 MCP smoke** | **PASS**（用户普通对话实测 · 2026-12-12） |
 | **独立 D1 SoT 交叉核对** | **PASS**（非 REST；见 Project store baseline） |
-| **独立 Preview REST 基线** | **BLOCKED**（无 readonly Bearer） |
-| **Gate B2 正式 PASS** | **未达成** — 缺独立 REST 采样 + REST↔Connector 交叉核对 |
+| **独立 Preview REST 基线** | **PASS**（2026-12-12 21:15 Asia/Shanghai · `WATERFALL_READONLY_TOKEN`） |
+| **Gate B2 正式 PASS** | **PASS**（REST + Connector↔REST↔D1 交叉核对 · 2026-12-12） |
 | 可行路径 | ChatGPT **Plus** + Work / Sites **私有部署** Personal Connector Plugin（MCP） |
 | Business 升级 | **暂不考虑 / 延期** |
 | Custom GPT / Actions | **废弃 / abandoned**（不再作为集成主路径） |
-| 真实 Waterfall API（Sites → Preview） | **Connector 侧已接通真 API**；Cursor 侧 REST 独立基线仍 BLOCKED |
-| 完整 Integration 验收 | **未通过** — **不得宣称 Integration acceptance** |
+| 真实 Waterfall API（Sites → Preview） | **已接通**（Connector + 独立 REST 基线） |
+| 完整 Integration 验收 | **未通过** — **不得宣称 Integration acceptance**（B3+） |
 
 ---
 
@@ -53,7 +53,7 @@
 
 ## 3. Gate B2 进度（2026-12-12 · Asia/Shanghai）
 
-**Gate B2 正式 PASS = 未达成。** Connector rev6 smoke 与 D1 交叉核对 **不等于** 正式 PASS。禁止宣称完整 Integration 验收。
+**Gate B2 正式 PASS = PASS**（2026-12-12 21:15 Asia/Shanghai）。仍 **≠** 完整 Integration（B3+）。禁止宣称 Integration acceptance。
 
 ### 3.1 已确认（Confirmed）
 
@@ -62,19 +62,22 @@
 | B1 | 仍为 **PASS**（不变） |
 | B2.0 | **PASS** — Sites server-only secrets、outbound HTTPS、Preview `/health`、只读安全契约就绪 |
 | Sites → Preview 真 API（Connector） | **revision 6** 普通对话调用 `get_me` / `list_tasks` / `get_task_context` → **结构化真数据、无 mock** |
-| `get_me` | `actor.id=agent_gpt_02a_readonly`；scopes = `tasks:read`,`evidence:read`,`handoff:read` |
-| `list_tasks(status=Ready)` | 稳定两次：`task_impl_claim` / Atomic claim on D1 / Ready；`task_lease_recovery` / Claim lease expiry recovery / Ready |
+| `get_me`（Connector + REST） | `actor.id=agent_gpt_02a_readonly`；scopes = `tasks:read`,`evidence:read`,`handoff:read` |
+| `list_tasks(status=Ready)` / REST Ready | 稳定：`task_impl_claim` / Atomic claim on D1 / Ready；`task_lease_recovery` / Claim lease expiry recovery / Ready |
 | 只读工具面（Connector） | 仅 list/get_me/context；无写 tool；缺凭证 → `config_missing` |
-| 独立 D1 SoT 交叉核对 | Ready 两行 id/title/status 与 Connector **一致**（`wrangler d1 execute --remote`；**不是** REST） |
+| 独立 D1 SoT 交叉核对 | Ready 两行 id/title/status 与 Connector **一致** |
+| **独立 Preview REST 基线** | **PASS** — Cloud Agent secret `WATERFALL_READONLY_TOKEN`；`GET /v1/me` + `GET /v1/tasks`（含 Ready） |
+| REST 只读负向 | `POST …/claim` → 403 `forbidden_scope`；`PATCH …/tasks/:id` → 403 `forbidden_scope` |
 | Preview `/health` | HTTP 200，`phase=02D`，`sot=d1` |
+| **Gate B2 正式 PASS** | **PASS** — §4.1 全过（含 REST↔Connector↔D1） |
 
-### 3.2 尚未确认 / BLOCKED
+### 3.2 仍未完成（非 B2 阻塞）
 
 | 项 | 说明 |
 |----|------|
-| **独立 Preview REST 基线** | 本轮 agent **无** readonly Bearer → `GET /v1/tasks` 401；REST 表仍为 PLACEHOLDER |
-| **Gate B2 正式 PASS** | §4.1 要求 REST/Console 独立采样并与 Connector 交叉核对 — **未满足** |
-| Plus Secret 配置 UI | Owner 人工确认项（Connector 已能持有 secret，但不替代 REST 基线） |
+| 完整 Integration（B3+） | 多工具稳定性、凭证轮换演练、监控告警、生产域名等 — **未开始** |
+| Plus Secret 配置 UI | Owner 可选确认项（Connector 已持有 secret） |
+| Business / Actions / 写路径经 ChatGPT | **deferred / abandoned / 不做** |
 
 ### 3.3 路径决策（锁定 · 本轮不变）
 
@@ -87,11 +90,12 @@
 详细安全白名单、禁止 redirect、真数据交叉核对见 `docs/gate-b2-sites-credentials.md`。  
 Project store 证据：`gate-b2-connector-evidence.md` · `gate-b2-acceptance-baseline.md`。
 
-### 3.4 解锁 B2 正式 PASS 的下一步
+### 3.4 REST 交叉核对摘要（2026-12-12 21:15 Asia/Shanghai）
 
-1. Owner 将 `agent_gpt_02a_readonly` 明文注入 Cloud Agent secret（建议名 `WATERFALL_READONLY_TOKEN`）或本地私有 env（**勿贴聊天/Git**）。  
-2. 独立 `GET /v1/me` + `GET /v1/tasks` 填满 REST 基线 id/title/status。  
-3. 与 Connector 同 id 交叉核对 **PASS** 后，方可标 **Gate B2 = PASS**（仍 ≠ Integration）。
+| id | Connector | REST | D1 | 结果 |
+|----|-----------|------|----|------|
+| `task_impl_claim` | Atomic claim on D1 / Ready | Atomic claim on D1 / Ready | Atomic claim on D1 / Ready | **PASS** |
+| `task_lease_recovery` | Claim lease expiry recovery / Ready | Claim lease expiry recovery / Ready | Claim lease expiry recovery / Ready | **PASS** |
 
 ---
 
@@ -99,7 +103,7 @@ Project store 证据：`gate-b2-connector-evidence.md` · `gate-b2-acceptance-ba
 
 | 路径 | 决策 | 说明 |
 |------|------|------|
-| **Sites + Personal MCP Plugin（Plus）** | **主路径** | B1 PASS；B2.1 Connector 已接真 API；正式 B2 PASS 待 REST |
+| **Sites + Personal MCP Plugin（Plus）** | **主路径** | B1 PASS；B2.1 Connector + 独立 REST → **Gate B2 PASS** |
 | ChatGPT Business / Enterprise | **暂缓 / deferred** | 用户明确暂不考虑升级 |
 | Custom GPT + Actions（`/v1/openapi.readonly.json`） | **废弃 / abandoned** | 02D 曾交付只读 OpenAPI 与本地 D1–D4；战略上不再推进 Actions 客户端验收（原 D5） |
 | 经典 Plugins 目录 | **不做** | 与 Sites/Plugin + MCP 方向不一致 |
@@ -113,7 +117,7 @@ Project store 证据：`gate-b2-connector-evidence.md` · `gate-b2-acceptance-ba
 
 - 02D 已交付：Preview Worker 只读 REST OpenAPI、`readonly` scope 模板、MCP `tools/list` 对 readonly 过滤、本地 verify（见 `docs/PHASE-02D-ACCEPTANCE.md`）。
 - 02D **D5**（真实 ChatGPT Actions 客户端）以 **Sites Personal Plugin** 替代；Actions **abandoned**。
-- B1 = ChatGPT ↔ Sites Plugin 调用面；B2.1 = Plugin ↔ Preview 真 API（Connector 侧）；正式 B2 PASS 仍需 Cursor/Owner 侧独立 REST 基线。
+- B1 = ChatGPT ↔ Sites Plugin 调用面；B2.1 = Plugin ↔ Preview 真 API（Connector）；独立 REST 基线已填 → **Gate B2 PASS**（仍 ≠ Integration）。
 
 ---
 
@@ -124,8 +128,8 @@ Project store 证据：`gate-b2-connector-evidence.md` · `gate-b2-acceptance-ba
 | **B1** | Plus + Sites 私有 Plugin：普通对话可真实调用 MCP tool | **PASS**（2026-12-12） |
 | **B2.0** | Sites 能力确认 + Preview 连通性 + 只读安全契约就绪 | **PASS**（2026-12-12） |
 | **B2.1** | Connector rev6：普通对话真 API MCP（无 mock） | **PASS**（2026-12-12） |
-| **B2 PASS** | B2.1 + **独立 REST/Console 基线** + id/title/status 交叉核对 | **未达成**（REST BLOCKED） |
-| **B3+** | 完整 Integration（多工具、稳定凭证轮换、失败演练、文档化运维等） | **未开始** |
+| **B2 PASS** | B2.1 + **独立 REST/Console 基线** + id/title/status 交叉核对 | **PASS**（2026-12-12 21:15 Asia/Shanghai） |
+| **B3+** | 完整 Integration（多工具、稳定凭证轮换、失败演练、文档化运维等） | **未开始**；**不得**因 B2 PASS 宣称完成 |
 
 ---
 
@@ -148,7 +152,7 @@ Project store 证据：`gate-b2-connector-evidence.md` · `gate-b2-acceptance-ba
 - 禁止扩大 GPT scopes；禁止 Sites 适配层暴露 claim / update / evidence:write / handoff:write / approvals。
 - 出站仅 **精确** 白名单 Preview host + 只读路径；**禁止跟随跨 host 的 3xx redirect**。
 - **无真正 server-only secret → 暂停接入**真 API。
-- Sites 输出须与 Owner Console / 直接 REST（或本轮已做的独立 D1 SoT）对 **实际存在**任务的 id/title/status **交叉核对**；正式 B2 PASS 仍以 REST/Console 为准。
+- Sites 输出须与 Owner Console / 直接 REST 对 **实际存在**任务的 id/title/status **交叉核对**；本轮 REST↔Connector↔D1 Ready 两行已 **PASS**。
 - 负向测试优先复用**已有鉴权测试记录或隔离测试数据**。
 - 不重建 D1；不改 `kanban.muki.work`；不升级付费计划；**不改 Worker**。
 
