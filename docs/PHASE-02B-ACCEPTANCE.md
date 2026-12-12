@@ -37,8 +37,9 @@
 ## Human / peer
 
 1. Deploy same Preview Worker (no reseed): `npx wrangler deploy`  
-2. Point Cursor MCP at `/mcp` with **executor** token from password manager (see `cursor-mcp.example.json`)  
+2. Cursor MCP: follow [`docs/CURSOR-MCP-SETUP.md`](./CURSOR-MCP-SETUP.md) — **local wrangler first** (CN → `workers.dev` hang); then Preview with executor `agent_cursor_02a` or readonly smoke (`agent_gpt_02a_readonly`) from password manager (`cursor-mcp.example.json`)  
 3. Confirm Access still only gates `/owner*` — Agent `/mcp` stays Bearer-open  
+4. Do not claim desktop remote MCP PASS without a tools-list screenshot from Muki’s Mac  
 
 ---
 

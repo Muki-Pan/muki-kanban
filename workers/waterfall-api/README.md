@@ -59,10 +59,12 @@ Console: `GET /owner` — credentials + pending approvals (not a kanban).
 
 ## MCP (02B)
 
-- Remote: `POST https://waterfall-v3-preview.ezelxixineight.workers.dev/mcp` with `Authorization: Bearer <agent>`  
+- Endpoint: `POST /mcp` (local `http://127.0.0.1:8788/mcp` or Preview `https://waterfall-v3-preview.ezelxixineight.workers.dev/mcp`) with `Authorization: Bearer <agent>`  
 - Tools (7): `list_tasks`, `get_task_context`, `claim_task`, `update_task`, `add_evidence`, `add_handoff`, `request_approval`  
 - Renew remains REST (`/claim/renew`) to stay within the 7-tool cap  
-- Cursor example: `cursor-mcp.example.json` (placeholders). Desktop reachability of `workers.dev` is out of band.
+- Cursor: `cursor-mcp.example.json` + beginner guide [`docs/CURSOR-MCP-SETUP.md`](../../docs/CURSOR-MCP-SETUP.md)  
+- **CN tip:** prefer local wrangler first; `*.workers.dev` often hangs without VPN. Do not assume desktop remote MCP works until you see tools load.  
+- Tokens: Preview write = `agent_cursor_02a`; Preview/read smoke = `agent_gpt_02a_readonly`; local fixtures in `seeds/seed.local-credentials.sql` comments.
 
 ## Remote
 

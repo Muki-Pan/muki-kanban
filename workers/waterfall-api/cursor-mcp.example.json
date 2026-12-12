@@ -1,17 +1,31 @@
 {
   "mcpServers": {
+    "waterfall-local": {
+      "url": "http://127.0.0.1:8788/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:WATERFALL_AGENT_TOKEN}"
+      }
+    },
+    "waterfall-local-stdio": {
+      "command": "node",
+      "args": ["${workspaceFolder}/workers/waterfall-api/scripts/mcp-stdio.mjs"],
+      "env": {
+        "WATERFALL_API_URL": "http://127.0.0.1:8788",
+        "WATERFALL_AGENT_TOKEN": "${env:WATERFALL_AGENT_TOKEN}"
+      }
+    },
     "waterfall-preview-remote": {
       "url": "https://waterfall-v3-preview.ezelxixineight.workers.dev/mcp",
       "headers": {
-        "Authorization": "Bearer <PASTE_EXECUTOR_TOKEN_FROM_PASSWORD_MANAGER>"
+        "Authorization": "Bearer ${env:WATERFALL_AGENT_TOKEN}"
       }
     },
     "waterfall-preview-stdio": {
       "command": "node",
-      "args": ["workers/waterfall-api/scripts/mcp-stdio.mjs"],
+      "args": ["${workspaceFolder}/workers/waterfall-api/scripts/mcp-stdio.mjs"],
       "env": {
         "WATERFALL_API_URL": "https://waterfall-v3-preview.ezelxixineight.workers.dev",
-        "WATERFALL_AGENT_TOKEN": "<PASTE_EXECUTOR_TOKEN_FROM_PASSWORD_MANAGER>"
+        "WATERFALL_AGENT_TOKEN": "${env:WATERFALL_AGENT_TOKEN}"
       }
     }
   }
