@@ -6,6 +6,7 @@ import {
   getContext,
   claimTask,
   renewClaim,
+  listPendingApprovals,
   updateTask,
   addEvidence,
   addHandoff,
@@ -146,9 +147,14 @@ export default {
       return json({
         status: 'ok',
         service: 'waterfall-v3-preview',
-        phase: '02B',
+        phase: '02C',
         sot: 'd1',
         mcp: '/mcp',
+        agentLoop: {
+          claim: 'POST /v1/tasks/{id}/claim',
+          renew: 'POST /v1/tasks/{id}/claim/renew',
+          pendingApprovals: 'GET /owner/api/approvals/pending',
+        },
         kanban: STATUSES,
       });
     }
@@ -184,6 +190,14 @@ export default {
       if (error) return error;
       const body = (await readJson(request)) || {};
       const result = await mintCredential(env.DB, actor, body, env);
+      return ownerJson(result, result.ok ? 200 : result.code);
+    }
+
+    // Phase 02C D-6: minimal pending-approval list (Owner / Access path).
+    if (request.method === 'GET' && pathname === '/owner/api/approvals/pending') {
+      const { actor, error } = await withActor(env, request, null);
+      if (error) return error;
+      const result = await listPendingApprovals(env.DB, actor);
       return ownerJson(result, result.ok ? 200 : result.code);
     }
 
@@ -318,9 +332,9 @@ function openApiStub(origin) {
     openapi: '3.1.0',
     info: {
       title: 'Waterfall 3.0 Preview API',
-      version: '0.2.0',
+      version: '0.3.0',
       description:
-        'Phase 02B: REST + MCP /mcp (Bearer). GPT scopes remain read-only. Reserved: planning:write, review:write.',
+        'Phase 02C: Agent loop (claim/lease/renew/evidence/handoff/approval) + MCP /mcp. GPT scopes remain read-only.',
     },
     servers: [{ url: origin }],
     paths: {
@@ -344,7 +358,20 @@ function openApiStub(origin) {
       '/owner/api/credentials/{id}/revoke': {
         post: { operationId: 'revokeCredential', responses: { '200': { description: 'OK' } } },
       },
+      '/owner/api/approvals/pending': {
+        get: {
+          operationId: 'listPendingApprovals',
+          description: 'Owner-only minimal pending approval list (Phase 02C D-6).',
+          responses: { '200': { description: 'OK' } },
+        },
+      },
       '/v1/tasks': { get: { operationId: 'listTasks', responses: { '200': { description: 'OK' } } } },
+      '/v1/tasks/{taskId}/claim': {
+        post: { operationId: 'claimTask', responses: { '200': { description: 'OK' }, '409': { description: 'already_claimed' } } },
+      },
+      '/v1/tasks/{taskId}/claim/renew': {
+        post: { operationId: 'renewClaim', responses: { '200': { description: 'OK' } } },
+      },
       '/v1/tasks/{taskId}/context': {
         get: { operationId: 'getTaskContext', responses: { '200': { description: 'OK' } } },
       },

@@ -4,13 +4,18 @@
   "failedCount": 0,
   "verified": [
     {
-      "name": "health.phase_02B",
+      "name": "health.phase_mcp",
       "detail": {
         "status": "ok",
         "service": "waterfall-v3-preview",
-        "phase": "02B",
+        "phase": "02C",
         "sot": "d1",
         "mcp": "/mcp",
+        "agentLoop": {
+          "claim": "POST /v1/tasks/{id}/claim",
+          "renew": "POST /v1/tasks/{id}/claim/renew",
+          "pendingApprovals": "GET /owner/api/approvals/pending"
+        },
         "kanban": [
           "Backlog",
           "Ready",
@@ -87,5 +92,5 @@
     "MCP JSON mode over POST /mcp; Bearer scopes mirror REST.",
     "cursor-mcp.example.json uses placeholders only — never commit live tokens."
   ],
-  "finishedAt": "2026-12-12T06:51:17.031Z"
+  "finishedAt": "2026-12-12T08:13:08.785Z"
 }
