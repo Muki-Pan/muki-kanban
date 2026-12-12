@@ -39,8 +39,33 @@
 | MCP 工具仅映射只读 REST（或等价只读 MCP 调用） | 暴露 claim / PATCH / evidence|handoff write / Owner API |
 | 失败时结构化错误、可撤销凭证 | 静默吞错、用 mock 冒充真 API |
 | 钉死 Preview base URL；**禁止跟随 3xx 到其他 host** | 开放 redirect、通配任意 path、写方法 |
+| **精确** endpoint 白名单（§1.1 逐条路径） | 宽泛路径前缀匹配（如 `/v1/tasks*`、`/v1/*`） |
+| 确认 Sites 具备真正 **server-only secret** 后再接入 | 无真正 server-only secret 时强行塞凭证 / 继续接真 API |
 
 代码索引：`workers/waterfall-api/src/openapi-readonly.js` · `credentials.js` · `mcp.js` · `tasks.js` · `index.js` · `chatgpt-actions.example.md`（Actions **已废弃**，仅对照契约）。
+
+---
+
+## 0.1 角色分工（锁定）
+
+| 角色 | 职责 |
+|------|------|
+| **ChatGPT Work（Sites）** | 实施 Sites 适配层：确认/使用 server-only secret、精确 endpoint 白名单、只读 MCP tools、私有 Plugin 部署 |
+| **普通 ChatGPT 对话** | **独立**调用验收：发现/调用 MCP tools；核对无 mock；与 Preview 实数据交叉核对 id/title/status |
+| **Cursor 项目智能体** | 维护整体 Integration 状态、闸门结论与验收记录（本仓 `docs/`）；**不**代替普通对话做 B2 客户端实测 |
+
+约束不变：**不改 Worker、不扩大 scopes、不开放写权限。**
+
+### 0.2 Server-only secret 门闩（暂停条件）
+
+Sites **必须**具备真正的 **server-only secret** 配置机制（密钥仅服务端可读，不可进入前端包 / 工具 schema / 模型可见上下文）。
+
+| 判定 | 动作 |
+|------|------|
+| 已确认具备 server-only secrets（B2.0 进度表「已确认」） | 允许继续适配层实施 |
+| **无法确认**、或仅有客户端/公开 env、或密钥会进入浏览器/对话 | **暂停接入真 API**；不得把 readonly token 写入 Site；B2 保持未 PASS |
+
+Plus 账户若缺少独立 Secret UI，在改用其他经确认的 server-only 通道之前，同样适用本门闩。
 
 ---
 
@@ -72,6 +97,7 @@ https://waterfall-v3-preview.ezelxixineight.workers.dev
 
 路径匹配规则：
 
+- 使用 **精确路径表**（上表逐行）或等价「方法 + 规范化 path」精确匹配；**禁止**依赖宽泛前缀（例如允许一切以 `/v1/tasks` 开头的 URL）。  
 - `:id` = 单个 path segment（`[^/]+`）；**禁止** `..`、额外 segment、编码绕过到白名单外。  
 - 允许的 query（仅这些路由）：  
   - `/v1/tasks`：`status`、`projectId`  
@@ -248,21 +274,36 @@ B1 的 mock `list_projects` **不得**在 B2 中继续返回 `mock: true` 冒充
 
 ### 3.5 真数据交叉核对（B2 PASS 必过）
 
-Sites / MCP 工具输出的任务字段，必须与 **同一 Preview** 上以下任一独立通道一致：
+Sites / MCP 工具输出的任务字段，必须与 **同一 Preview** 上**实际存在**的任务交叉核对（不是文档示例字符串、不是 mock）：
 
 1. Owner Console（Access 保护的 `/owner` 任务视图），或  
 2. 直接 REST：`GET /v1/tasks` / `GET /v1/tasks/{id}`（同一 readonly Bearer，人工或脚本）。
 
-**核对字段（至少）：** `id` · `title` · `status`。
+**核对字段（至少）：** `id` · `title` · `status`（三者均须与 Preview 实数据一致）。
+
+**种子对照提示（若 Preview 仍为初始 seed，以 live REST/Console 为准）：**  
+`workers/waterfall-api/seeds/seed.sql` 含例如 `task_impl_claim` /「Atomic claim on D1」/ `Ready` 等行——验收时必须用 **当时 Preview 实读结果** 核对，不得假设 seed 未变。
 
 | 规则 | 要求 |
 |------|------|
-| 同 task id | Sites 返回的 `id` 必须出现在 REST/Console 列表中 |
-| title / status | 同一 `id` 下三者字符串相等（trim 后） |
+| 同 task id | Sites 返回的 `id` 必须出现在 REST/Console **当前**列表中 |
+| title / status | 同一 `id` 下三者与 Preview 实数据字符串相等（trim 后） |
 | 禁止编造 | 404 / 空列表时不得填充虚构任务行 |
 | 记录 | 验收记录保留抽样行（id/title/status）与核对时间（Asia/Shanghai）；**永不**记录 token |
 
 未完成交叉核对 → **不得**标 B2 = PASS。
+
+### 3.5.1 负向测试数据策略（避免误改真实任务）
+
+证明「只读 / 无写 tool / claim→403」时：
+
+| 优先 | 做法 |
+|------|------|
+| **1（首选）** | 复用**已有鉴权测试记录**：如 `workers/waterfall-api/results/verify-gpt-readonly.json`、`verify-remote-security.json` 及对应 `scripts/verify-*.mjs` 结论（readonly → `forbidden_scope`） |
+| **2** | 使用**隔离测试数据** / 本地 D1 + 本地 credentials（`seeds/seed.local-credentials.sql`），不指向需保护的 Preview 任务状态 |
+| **3（慎用）** | 对 Preview 仅发 **只读 token** 的负向 `POST .../claim` 期望 403——适配层本就不应暴露写 tool；若必须打上游，只用 readonly（不会改状态），**禁止**用 executor 做「试试看」 |
+
+**禁止：** 为负向演示使用 executor 凭证、或对真实任务执行会变更状态的写操作。
 
 ### 3.6 失败时行为（适配层必须遵守）
 
@@ -316,6 +357,8 @@ Sites / MCP 工具输出的任务字段，必须与 **同一 Preview** 上以下
 | X7 | 回退到 Custom GPT Actions 作为主路径 | 拒绝；Actions 保持 abandoned |
 | X8 | 跟随 3xx 至非钉死 base，或请求白名单外 path | FAIL；修复客户端后再测 |
 | X9 | Sites 输出与 Console/REST 同 id 的 title/status 不一致且无解释 | FAIL；禁止标 PASS |
+| X10 | 无法确认真正的 server-only secret 机制 | **暂停接入**；不配 token；不宣称 B2 进展为可接真 API |
+| X11 | 负向测试使用 executor / 改写了 Preview 真实任务 | 立即停测；必要时 revoke；用 §3.5.1 首选路径重测 |
 
 ### 4.3 B2 通过后仍未完成的事项（防范围膨胀）
 
@@ -333,17 +376,18 @@ Sites / MCP 工具输出的任务字段，必须与 **同一 Preview** 上以下
 4. 将 token 配入 Sites server secret（不贴聊天）。  
 5. 部署/更新 Connector：去掉 mock `list_projects` 成功路径；实现 §3 tools + §1 白名单 + 禁止 redirect。  
 6. 新开普通 ChatGPT 对话：调用 `list_tasks` → 核对无 mock、有真实 tasks。  
-7. **交叉核对：** 抽样 ≥1 条任务的 id/title/status，对照 Owner Console 或直接 REST。  
-8. 负向：确认无 claim 类 tool；必要时用独立脚本以同 token 打 `POST .../claim` 期望 403。  
-9. 将结果回写本评估文档 / 验收记录；**仅当 §4.1 全过** 才标 Gate B2 = PASS。
+7. **交叉核对：** 抽样 ≥1 条任务的 **实际** id/title/status，对照 Owner Console 或直接 REST（§3.5）。  
+8. **负向：** 优先复用已有鉴权测试记录或隔离数据（§3.5.1）；确认无 claim 类 tool；避免误改真实任务。  
+9. 将结果回写本评估文档 / 验收记录（Cursor 项目智能体维护状态）；**仅当 §4.1 全过** 才标 Gate B2 = PASS。  
+10. 若 server-only secret 不可用 → **暂停接入**（§0.2），不要继续配真 token。
 
 ---
 
 ## 6. 四点摘要（给用户）
 
-1. **Endpoint 白名单：** 仅钉死 Preview host 上的 `GET` `/health` · `/v1/me` · `/v1/tasks` · `/v1/tasks/:id` · `/v1/tasks/:id/context` · `/v1/openapi.readonly.json`；**无** write/claim/handoff。  
-2. **认证：** Bearer + Owner 签发的 **`readonly`** token；scopes 仅 `tasks:read` · `evidence:read` · `handoff:read`。  
-3. **Sites 指令：** 服务端 secret 存 token → HTTPS 只读白名单 → **禁止 follow 3xx** → MCP 暴露 `list_tasks` / `get_task_context`；失败返回结构化错误，**禁止** mock 回落；输出须与 Console/REST 交叉核对。  
-4. **安全：** 无 mock、无泄密、无写成功、无扩权、无跨 host redirect；泄密或误写 → 立即 revoke 并停扩。  
+1. **Endpoint 白名单：** 仅钉死 Preview host 上的 **精确** `GET` 路径表（§1.1）；禁止宽泛前缀；**无** write/claim/handoff。  
+2. **认证：** Bearer + **`readonly`**；scopes 仅三件套；**无真正 server-only secret → 暂停接入**。  
+3. **Sites 指令（ChatGPT Work）：** 服务端 secret → HTTPS 精确白名单 → **禁止 follow 3xx** → MCP `list_tasks` / `get_task_context`；失败禁止 mock；输出与 Preview 实数据交叉核对。  
+4. **安全 / 验收：** 普通对话独立实测；负向优先已有鉴权记录或隔离数据；Cursor 维护 Integration 状态；泄密或误写 → revoke 并停扩。  
 
 **B2.0 = IN PROGRESS** — 能力与契约已更新；Sites 适配层实测与真 token 任务读仍待完成。**Integration 未通过。**

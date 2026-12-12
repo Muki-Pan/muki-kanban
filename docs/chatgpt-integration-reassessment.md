@@ -112,17 +112,31 @@
 
 ---
 
-## 7. 安全与范围边界（持续有效）
+## 7. 角色分工（锁定）
+
+| 角色 | 职责 |
+|------|------|
+| **ChatGPT Work（Sites）** | 实施 Sites 适配层（server-only secret、精确 endpoint 白名单、只读 MCP、部署） |
+| **普通 ChatGPT 对话** | 独立调用验收（真实 tool 调用 + 与 Preview 实数据交叉核对） |
+| **Cursor 项目智能体** | 维护整体 Integration 状态与验收记录（本仓 `docs/`） |
+
+细节与暂停条件见 `docs/gate-b2-sites-credentials.md` §0.1–§0.2。
+
+---
+
+## 8. 安全与范围边界（持续有效）
 
 - 不把 token 写入 Git、聊天、OpenAPI 示例或 Site 前端源码。
 - GPT / Sites 侧默认仅 `readonly`：`tasks:read` · `evidence:read` · `handoff:read`。
 - 禁止扩大 GPT scopes；禁止 Sites 适配层暴露 claim / update / evidence:write / handoff:write / approvals。
-- 出站仅白名单 Preview host + 只读路径；**禁止跟随跨 host 的 3xx redirect**；固定 base URL。
-- Sites 输出须与 Owner Console / 直接 REST 对同一 task 的 id/title/status **交叉核对一致**。
-- 不重建 D1；不改 `kanban.muki.work`（v2.5）；不升级付费计划作为本路径前置。
+- 出站仅 **精确** 白名单 Preview host + 只读路径（禁止宽泛前缀匹配）；**禁止跟随跨 host 的 3xx redirect**；固定 base URL。
+- **无真正 server-only secret → 暂停接入**真 API。
+- Sites 输出须与 Owner Console / 直接 REST 对 Preview **实际存在**任务的 id/title/status **交叉核对一致**。
+- 负向测试优先复用**已有鉴权测试记录或隔离测试数据**，避免误修改真实任务。
+- 不重建 D1；不改 `kanban.muki.work`（v2.5）；不升级付费计划作为本路径前置；**不改 Worker**。
 
 ---
 
-## 8. 文档出处说明
+## 9. 文档出处说明
 
 本文件在主仓 `docs/` **新建并持续更新**。检索时未在本仓库历史、Portfolio Agent Store 或其他路径发现既有 `chatgpt-integration-reassessment.md`；若他处曾有草稿，以本仓本文件为 SoT。
