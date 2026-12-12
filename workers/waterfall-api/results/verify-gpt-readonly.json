@@ -1,0 +1,202 @@
+{
+  "phase": "02D",
+  "verified": [
+    {
+      "name": "D0.health_02D",
+      "detail": {
+        "status": "ok",
+        "service": "waterfall-v3-preview",
+        "phase": "02D",
+        "sot": "d1",
+        "mcp": "/mcp",
+        "openapiReadonly": "/v1/openapi.readonly.json",
+        "agentLoop": {
+          "claim": "POST /v1/tasks/{id}/claim",
+          "renew": "POST /v1/tasks/{id}/claim/renew",
+          "pendingApprovals": "GET /owner/api/approvals/pending"
+        },
+        "kanban": [
+          "Backlog",
+          "Ready",
+          "In Progress",
+          "Review",
+          "Done"
+        ]
+      }
+    },
+    {
+      "name": "D0.openapi_readonly_hint",
+      "detail": {
+        "status": "ok",
+        "service": "waterfall-v3-preview",
+        "phase": "02D",
+        "sot": "d1",
+        "mcp": "/mcp",
+        "openapiReadonly": "/v1/openapi.readonly.json",
+        "agentLoop": {
+          "claim": "POST /v1/tasks/{id}/claim",
+          "renew": "POST /v1/tasks/{id}/claim/renew",
+          "pendingApprovals": "GET /owner/api/approvals/pending"
+        },
+        "kanban": [
+          "Backlog",
+          "Ready",
+          "In Progress",
+          "Review",
+          "Done"
+        ]
+      }
+    },
+    {
+      "name": "D4.readonly_template_locked",
+      "detail": [
+        "tasks:read",
+        "evidence:read",
+        "handoff:read"
+      ]
+    },
+    {
+      "name": "D1.me_readonly_scopes",
+      "detail": {
+        "scopes": [
+          "tasks:read",
+          "evidence:read",
+          "handoff:read"
+        ]
+      }
+    },
+    {
+      "name": "D1.list_tasks",
+      "detail": {
+        "n": 2
+      }
+    },
+    {
+      "name": "D1.context_brief",
+      "detail": {
+        "title": "Atomic claim on D1"
+      }
+    },
+    {
+      "name": "D2.write_denied:POST:/v1/tasks/task_impl_claim/claim",
+      "detail": {
+        "error": "forbidden_scope",
+        "required": "tasks:claim"
+      }
+    },
+    {
+      "name": "D2.write_denied:POST:/v1/tasks/task_lease_recovery/claim/renew",
+      "detail": {
+        "error": "forbidden_scope",
+        "required": "tasks:claim"
+      }
+    },
+    {
+      "name": "D2.write_denied:PATCH:/v1/tasks/task_impl_claim",
+      "detail": {
+        "error": "forbidden_scope",
+        "required": "tasks:update"
+      }
+    },
+    {
+      "name": "D2.write_denied:POST:/v1/tasks/task_impl_claim/evidence",
+      "detail": {
+        "error": "forbidden_scope",
+        "required": "evidence:write"
+      }
+    },
+    {
+      "name": "D2.write_denied:POST:/v1/tasks/task_impl_claim/handoff",
+      "detail": {
+        "error": "forbidden_scope",
+        "required": "handoff:write"
+      }
+    },
+    {
+      "name": "D2.write_denied:POST:/v1/tasks/task_risky_migrate/approvals",
+      "detail": {
+        "error": "forbidden_scope",
+        "required": "approvals:request"
+      }
+    },
+    {
+      "name": "D2.mcp_tools_filtered",
+      "detail": {
+        "names": [
+          "get_task_context",
+          "list_tasks"
+        ]
+      }
+    },
+    {
+      "name": "D2.mcp_claim_forbidden",
+      "detail": {
+        "isError": true
+      }
+    },
+    {
+      "name": "D1.mcp_list_ok",
+      "detail": {}
+    },
+    {
+      "name": "D3.openapi_readonly_served",
+      "detail": {
+        "title": "Waterfall 3.0 · GPT Read-only"
+      }
+    },
+    {
+      "name": "D3.no_secret_examples",
+      "detail": {
+        "hasWf": false
+      }
+    },
+    {
+      "name": "D3.readonly_paths_only",
+      "detail": {
+        "pathKeys": [
+          "/health",
+          "/v1/me",
+          "/v1/tasks",
+          "/v1/tasks/{taskId}/context"
+        ]
+      }
+    },
+    {
+      "name": "D4.openapi_scopes_match_02a",
+      "detail": [
+        "tasks:read",
+        "evidence:read",
+        "handoff:read"
+      ]
+    },
+    {
+      "name": "D4.executor_still_has_claim",
+      "detail": {
+        "execNames": [
+          "list_tasks",
+          "get_task_context",
+          "claim_task",
+          "update_task",
+          "add_evidence",
+          "add_handoff",
+          "request_approval"
+        ]
+      }
+    },
+    {
+      "name": "D0.no_token_leak",
+      "detail": {
+        "hasWfAgent": false
+      }
+    }
+  ],
+  "failed": [],
+  "notes": [
+    "D5 BLOCKED — do not treat REST/MCP fixtures as GPT client proof.",
+    "Sites+MCP productization / Issues mirror deferred to Phase 03+."
+  ],
+  "d5": {
+    "status": "BLOCKED",
+    "reason": "No ChatGPT / GPT Actions session available in this agent environment. Interface simulation is not accepted for D5. Human must import /v1/openapi.readonly.json into Custom GPT Actions with a readonly Bearer from the password manager and confirm listTasks + getTaskContext."
+  }
+}

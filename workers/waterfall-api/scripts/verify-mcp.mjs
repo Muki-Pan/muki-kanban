@@ -121,7 +121,7 @@ async function main() {
   try {
     const health = await fetch(`${BASE}/health`).then((r) => r.json());
     assert(
-      (health.phase === '02B' || health.phase === '02C') && health.mcp === '/mcp',
+      (health.phase === '02B' || health.phase === '02C' || health.phase === '02D') && health.mcp === '/mcp',
       'health.phase_mcp',
       health
     );

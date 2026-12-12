@@ -144,7 +144,13 @@ async function runLocalLoop() {
   const call = (token, method, p, body, opts) => api(base, token, method, p, body, opts);
 
   const health = await call(CURSOR, 'GET', '/health');
-  assert(health.status === 200 && health.data.phase === '02C' && health.data.sot === 'd1', 'C0.health_02C', health.data);
+  assert(
+    health.status === 200 &&
+      (health.data.phase === '02C' || health.data.phase === '02D') &&
+      health.data.sot === 'd1',
+    'C0.health_phase',
+    health.data
+  );
 
   assert(
     AGENT_LOOP_ERROR_CODES.includes('already_claimed') &&

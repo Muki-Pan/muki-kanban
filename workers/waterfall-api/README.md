@@ -1,6 +1,6 @@
-# waterfall-api (Phase 02C)
+# waterfall-api (Phase 02D)
 
-Cloudflare Worker + D1. Agent-first SoT: credentials (02A), MCP `/mcp` (02B), hardened agent loop (02C).
+Cloudflare Worker + D1. Agent-first SoT: credentials (02A), MCP `/mcp` (02B), agent loop (02C), GPT read-only bridge (02D).
 
 ## Local
 
@@ -10,10 +10,19 @@ npm install
 npx wrangler d1 migrations apply waterfall-v3-preview --local -y
 npx wrangler d1 execute waterfall-v3-preview --local --file=./seeds/seed.sql -y
 npx wrangler d1 execute waterfall-v3-preview --local --file=./seeds/seed.local-credentials.sql -y
+npm run verify:gpt-readonly
 npm run verify:agent-loop
 npm run verify:mcp
 npm run verify:local
 ```
+
+## GPT read-only (02D)
+
+- OpenAPI for ChatGPT Actions: `GET /v1/openapi.readonly.json`  
+- Guide: `chatgpt-actions.example.md`  
+- Scopes (locked): `tasks:read`, `evidence:read`, `handoff:read`  
+- MCP `tools/list` for readonly credentials → only `list_tasks`, `get_task_context`  
+- D5 (real ChatGPT client) is **BLOCKED** in CI/agent envs until a human attests Actions import
 
 ## Agent loop (02C)
 
