@@ -16,13 +16,15 @@ npm run verify:mcp
 npm run verify:local
 ```
 
-## GPT read-only (02D)
+## GPT read-only (02D) → Sites path (B1+)
 
-- OpenAPI for ChatGPT Actions: `GET /v1/openapi.readonly.json`  
-- Guide: `chatgpt-actions.example.md`  
+- Readonly OpenAPI (契约保留，Actions **废弃**): `GET /v1/openapi.readonly.json`  
+- Actions 对照（勿新接）: `chatgpt-actions.example.md`  
+- 路径再评估: `docs/chatgpt-integration-reassessment.md` · B2: `docs/gate-b2-sites-credentials.md`  
 - Scopes (locked): `tasks:read`, `evidence:read`, `handoff:read`  
 - MCP `tools/list` for readonly credentials → only `list_tasks`, `get_task_context`  
-- D5 (real ChatGPT client) is **BLOCKED** in CI/agent envs until a human attests Actions import
+- Gate B1 (**PASS** 2026-12-12): Plus + Sites Personal Plugin 可真实调 MCP  
+- Gate B2.0 (**IN PROGRESS**): Sites server secrets / outbound HTTPS / Preview `/health` 已确认；真 token 任务读与 Integration **未**通过
 
 ## Agent loop (02C)
 
