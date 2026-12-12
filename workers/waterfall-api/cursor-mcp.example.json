@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "waterfall-preview-remote": {
+      "url": "https://waterfall-v3-preview.ezelxixineight.workers.dev/mcp",
+      "headers": {
+        "Authorization": "Bearer <PASTE_EXECUTOR_TOKEN_FROM_PASSWORD_MANAGER>"
+      }
+    },
+    "waterfall-preview-stdio": {
+      "command": "node",
+      "args": ["workers/waterfall-api/scripts/mcp-stdio.mjs"],
+      "env": {
+        "WATERFALL_API_URL": "https://waterfall-v3-preview.ezelxixineight.workers.dev",
+        "WATERFALL_AGENT_TOKEN": "<PASTE_EXECUTOR_TOKEN_FROM_PASSWORD_MANAGER>"
+      }
+    }
+  }
+}

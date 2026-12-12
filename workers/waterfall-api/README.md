@@ -30,8 +30,16 @@ D-4: independent revoke then mint (no batch reissue).
 
 Console: `GET /owner`. Templates: `executor` / `readonly`. Reserved scopes never granted.
 
+## MCP (Phase 02B)
+
+- Remote: `POST https://waterfall-v3-preview.ezelxixineight.workers.dev/mcp` with `Authorization: Bearer <agent>`  
+- Tools (7): `list_tasks`, `get_task_context`, `claim_task`, `update_task`, `add_evidence`, `add_handoff`, `request_approval`  
+- Local verify: `npm run verify:mcp`  
+- Cursor example: `cursor-mcp.example.json` (placeholders only)  
+- Optional stdio: `scripts/mcp-stdio.mjs` → same `/mcp`
+
 ## Remote
 
 https://waterfall-v3-preview.ezelxixineight.workers.dev
 
-Deploy same free Worker+D1. Reissue lost live via Access Console (not DEV token). Keep `kanban.muki.work` untouched.
+Deploy same free Worker+D1 (no reseed). Keep `kanban.muki.work` untouched. Access gates `/owner*` only; `/mcp` and `/v1/*` use Agent Bearer.

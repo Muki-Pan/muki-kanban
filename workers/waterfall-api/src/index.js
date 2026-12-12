@@ -19,6 +19,7 @@ import {
   revokeCredential,
 } from './credentials.js';
 import { ownerConsoleHtml } from './owner-console.js';
+import { handleMcp } from './mcp.js';
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -137,12 +138,17 @@ export default {
       return ownerJson({ actor });
     }
 
+    if (pathname === '/mcp' || pathname.startsWith('/mcp/')) {
+      return handleMcp(env, request);
+    }
+
     if (request.method === 'GET' && pathname === '/health') {
       return json({
         status: 'ok',
         service: 'waterfall-v3-preview',
-        phase: '02A',
+        phase: '02B',
         sot: 'd1',
+        mcp: '/mcp',
         kanban: STATUSES,
       });
     }
@@ -314,10 +320,17 @@ function openApiStub(origin) {
       title: 'Waterfall 3.0 Preview API',
       version: '0.2.0',
       description:
-        'Phase 02A: Owner credential management + D1 REST. GPT scopes remain read-only. Reserved: planning:write, review:write.',
+        'Phase 02B: REST + MCP /mcp (Bearer). GPT scopes remain read-only. Reserved: planning:write, review:write.',
     },
     servers: [{ url: origin }],
     paths: {
+      '/mcp': {
+        post: {
+          operationId: 'mcpJsonRpc',
+          description: 'MCP Streamable HTTP JSON mode (tools/list, tools/call). Bearer agent token.',
+          responses: { '200': { description: 'JSON-RPC' } },
+        },
+      },
       '/owner/api/credentials': {
         get: { operationId: 'listCredentials', responses: { '200': { description: 'OK' } } },
         post: {

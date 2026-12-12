@@ -1,0 +1,91 @@
+{
+  "ok": true,
+  "verifiedCount": 9,
+  "failedCount": 0,
+  "verified": [
+    {
+      "name": "health.phase_02B",
+      "detail": {
+        "status": "ok",
+        "service": "waterfall-v3-preview",
+        "phase": "02B",
+        "sot": "d1",
+        "mcp": "/mcp",
+        "kanban": [
+          "Backlog",
+          "Ready",
+          "In Progress",
+          "Review",
+          "Done"
+        ]
+      }
+    },
+    {
+      "name": "mcp.unauth_denied",
+      "detail": {
+        "status": 401
+      }
+    },
+    {
+      "name": "mcp.bad_token_denied",
+      "detail": {
+        "status": 401
+      }
+    },
+    {
+      "name": "mcp.tools_list",
+      "detail": {
+        "names": [
+          "list_tasks",
+          "get_task_context",
+          "claim_task",
+          "update_task",
+          "add_evidence",
+          "add_handoff",
+          "request_approval"
+        ]
+      }
+    },
+    {
+      "name": "mcp.list_tasks",
+      "detail": {
+        "n": 2
+      }
+    },
+    {
+      "name": "mcp.claim_mutex",
+      "detail": {
+        "aOk": true,
+        "bOk": false,
+        "bErr": "already_claimed"
+      }
+    },
+    {
+      "name": "mcp.gpt_readonly_no_claim",
+      "detail": {
+        "error": "forbidden_scope",
+        "required": "tasks:claim"
+      }
+    },
+    {
+      "name": "mcp.gpt_can_list",
+      "detail": {
+        "n": 1
+      }
+    },
+    {
+      "name": "mcp.get_task_context",
+      "detail": {
+        "keys": [
+          "agentBrief"
+        ]
+      }
+    }
+  ],
+  "failed": [],
+  "notes": [
+    "MCP JSON mode over POST /mcp; Bearer scopes mirror REST.",
+    "cursor-mcp.example.json uses placeholders only — never commit live tokens."
+  ],
+  "finishedAt": "2026-12-12T06:51:17.031Z"
+}
