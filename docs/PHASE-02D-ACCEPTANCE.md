@@ -1,11 +1,11 @@
 # Waterfall 3.0 · Phase 02D Acceptance — GPT Read-only Bridge
 
-**Status:** **PASS (D1–D4 local)** · **D5（Actions 客户端）废弃 / abandoned** · ChatGPT 路径改由 **Sites Personal Plugin（Gate B1 PASS · Gate B2.0 IN PROGRESS）**  
+**Status:** **PASS (D1–D4 local)** · **D5（Actions 客户端）废弃 / abandoned** · ChatGPT 路径改由 **Sites Personal Plugin（Gate B1 PASS · B2.0 PASS · B2.1 Connector rev6 PASS · Gate B2 正式 PASS 未达成 / REST BLOCKED）**  
 **Basis:** `docs/PHASE-02-ROADMAP.md` §5  
 **Code:** `src/openapi-readonly.js` · `GET /v1/openapi.readonly.json` · MCP scope-filtered `tools/list` · `scripts/verify-gpt-readonly.mjs`  
 **Evidence:** `workers/waterfall-api/results/verify-gpt-readonly.json`  
 **Tracker:** WAT-13  
-**路径再评估：** `docs/chatgpt-integration-reassessment.md` · Gate B2.0：`docs/gate-b2-sites-credentials.md`
+**路径再评估：** `docs/chatgpt-integration-reassessment.md` · Gate B2：`docs/gate-b2-sites-credentials.md`
 
 ---
 
@@ -38,8 +38,9 @@
 
 - **不再**要求人类完成 Actions 导入清单；Actions 保持 **abandoned**。  
 - ChatGPT 主路径 = Sites Personal Plugin（Plus）；Business **deferred**。  
-- **B1 PASS ≠ 完整 Integration 验收**；**B2.0 = IN PROGRESS**（非 PASS）。接真 API / 交叉核对见 `docs/gate-b2-sites-credentials.md`。  
-- 只读 OpenAPI（`/v1/openapi.readonly.json`）与 readonly scopes **仍保留**为 Worker 契约 / 对照，不作为 ChatGPT 客户端交付路径。
+- **B1 PASS ≠ 完整 Integration 验收**。B2.0 = **PASS**；B2.1 Connector rev6 MCP smoke = **PASS**；独立 D1 SoT 交叉核对 = **PASS**；**独立 REST 基线 = BLOCKED** → **Gate B2 正式 PASS 未达成**。详见 `docs/gate-b2-sites-credentials.md`。  
+- 只读 OpenAPI（`/v1/openapi.readonly.json`）与 readonly scopes **仍保留**为 Worker 契约 / 对照，不作为 ChatGPT 客户端交付路径。  
+- 只读安全既有证据：`workers/waterfall-api/results/verify-gpt-readonly.json`（write → `forbidden_scope`；MCP 仅 `list_tasks`/`get_task_context`）、`verify-remote-security.json`、`verify-mcp.json`。
 
 ---
 
