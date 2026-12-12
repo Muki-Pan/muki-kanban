@@ -23,11 +23,16 @@ http://127.0.0.1:8788/v1/openapi.readonly.json
 - Token source: Owner Console → template **`readonly`** → password manager  
 - **Never** commit or paste the token into this repo / chat
 
-## Allowed operations
+## Allowed operations（Sites readonly 白名单对照 · Actions 已废弃）
 
+- `GET /health`
 - `GET /v1/me`
 - `GET /v1/tasks`
+- `GET /v1/tasks/{taskId}`（REST 有；OpenAPI readonly 文档当前未列）
 - `GET /v1/tasks/{taskId}/context`
+- `GET /v1/openapi.readonly.json`
+
+钉死 Preview base；**禁止 follow 3xx 到其他 host**。详见 `docs/gate-b2-sites-credentials.md`。
 
 ## Forbidden (must not appear in the imported schema)
 

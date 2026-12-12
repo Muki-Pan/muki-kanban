@@ -23,7 +23,8 @@ npm run verify:local
 - 路径再评估: `docs/chatgpt-integration-reassessment.md` · B2: `docs/gate-b2-sites-credentials.md`  
 - Scopes (locked): `tasks:read`, `evidence:read`, `handoff:read`  
 - MCP `tools/list` for readonly credentials → only `list_tasks`, `get_task_context`  
-- Gate B1 (**PASS** 2026-12-12): Plus + Sites Personal Plugin 可真实调 MCP；**尚未**接 Preview 真 API
+- Gate B1 (**PASS** 2026-12-12): Plus + Sites Personal Plugin 可真实调 MCP  
+- Gate B2.0 (**IN PROGRESS**): Sites server secrets / outbound HTTPS / Preview `/health` 已确认；真 token 任务读与 Integration **未**通过
 
 ## Agent loop (02C)
 

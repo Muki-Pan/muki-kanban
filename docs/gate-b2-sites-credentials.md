@@ -1,16 +1,35 @@
 # Gate B2 · Sites 适配层接 Preview 只读 API
 
-**状态：** 计划 / 开发指令（本轮**不改** plugin 代码；默认只出文档）  
+**状态：** **B2.0 = IN PROGRESS**（计划 + 能力确认进行中；**不是 PASS**）  
 **日期：** 2026-12-12（Asia/Shanghai）  
 **前置：** Gate B1 = **PASS**（见 `docs/chatgpt-integration-reassessment.md`）  
 **环境：** 复用现有 Preview — **不**扩大 scopes、**不**开放写权限、**不**重建数据库  
-**Preview 基址：** `https://waterfall-v3-preview.ezelxixineight.workers.dev`
+**Preview 基址（钉死）：** `https://waterfall-v3-preview.ezelxixineight.workers.dev`
 
-> **明确声明：** Gate B1 已证明 Sites Personal Plugin 可被普通对话真实调用，但 **尚未连接真实 Waterfall API**。B2 通过前不得宣称 Integration 验收完成。
+> **明确声明：** Gate B1 已证明 Sites Personal Plugin 可被普通对话真实调用，但 **尚未连接真实 Waterfall API**。B2.0 进行中 ≠ B2 PASS ≠ Integration 验收完成。Business **deferred**；Actions **abandoned**。
 
 ---
 
-## 0. 约束与复用原则
+## 0. B2.0 进度快照（2026-12-12）
+
+### 已确认
+
+| 项 | 事实 |
+|----|------|
+| B1 | **PASS** |
+| Sites | 支持 **server-only secrets** + **outbound HTTPS** |
+| Preview `/health` | 2026-12-12 18:42 Asia/Shanghai → HTTP 200，`status=ok`，`phase=02D`，`sot=d1` |
+| Bearer 注入 | Sites **服务端**注入 Bearer **能力可行** |
+
+### 尚未确认
+
+| 项 | 说明 |
+|----|------|
+| Plus Secret UI | 当前 Plus 是否有独立 Secret 配置界面（Owner 确认） |
+| Sites → Preview 出网 | 已部署 Sites runtime 打到本 Preview host |
+| 真 token + 任务读 | readonly Bearer 鉴权成功并读到 D1 任务数据 |
+
+### 约束与复用原则
 
 | 做 | 不做 |
 |----|------|
@@ -19,14 +38,62 @@
 | Sites **服务端**存凭证，经 HTTPS 调 Preview | 把 token 放进前端、聊天、Git、MCP 工具描述 |
 | MCP 工具仅映射只读 REST（或等价只读 MCP 调用） | 暴露 claim / PATCH / evidence|handoff write / Owner API |
 | 失败时结构化错误、可撤销凭证 | 静默吞错、用 mock 冒充真 API |
+| 钉死 Preview base URL；**禁止跟随 3xx 到其他 host** | 开放 redirect、通配任意 path、写方法 |
 
-代码索引：`workers/waterfall-api/src/openapi-readonly.js` · `credentials.js` · `mcp.js` · `tasks.js` · `chatgpt-actions.example.md`（Actions **已废弃**，仅对照契约）。
+代码索引：`workers/waterfall-api/src/openapi-readonly.js` · `credentials.js` · `mcp.js` · `tasks.js` · `index.js` · `chatgpt-actions.example.md`（Actions **已废弃**，仅对照契约）。
 
 ---
 
-## 1. 最适合测试的现有只读 API endpoint
+## 1. 端点白名单（Exact · 仓库核对）
 
-### 推荐主探针（B2 冒烟必过）
+**固定 base（唯一允许的 origin）：**
+
+```
+https://waterfall-v3-preview.ezelxixineight.workers.dev
+```
+
+适配层实现时必须：
+
+1. 将 `WATERFALL_API_BASE` **精确等于**上表（无尾斜杠，或统一规范化后比较）。  
+2. 每个上游请求的最终 URL：`origin ===` 上表 **且** path 命中下表白名单。  
+3. **禁止**跟随会把最终 URL 带到其他 host 的 3xx（见 §3.3）。  
+4. **禁止**任何写路径、claim、handoff write、Owner / credentials 面。
+
+### 1.1 允许的方法与路径（Sites readonly）
+
+| 方法 | 精确路径模式 | Auth | 仓库依据 | OpenAPI readonly 是否列出 |
+|------|----------------|------|----------|---------------------------|
+| `GET` | `/health` | 无 | `src/index.js` | 是 |
+| `GET` | `/v1/me` | Bearer readonly | `src/index.js` | 是 |
+| `GET` | `/v1/tasks` | Bearer + `tasks:read` | `src/index.js` | 是 |
+| `GET` | `/v1/tasks/:id` | Bearer + `tasks:read` | `src/index.js`（`GET` 且无 action） | **否**（REST 存在；可选纳入适配层） |
+| `GET` | `/v1/tasks/:id/context` | Bearer + `tasks:read` | `src/index.js` | 是 |
+| `GET` | `/v1/openapi.readonly.json` | 无（契约对照） | `src/index.js` · `openapi-readonly.js` | 自描述 |
+
+路径匹配规则：
+
+- `:id` = 单个 path segment（`[^/]+`）；**禁止** `..`、额外 segment、编码绕过到白名单外。  
+- 允许的 query（仅这些路由）：  
+  - `/v1/tasks`：`status`、`projectId`  
+  - `/v1/tasks/:id/context`：`mode=brief|full`（默认 `brief`）  
+- `/health`、`/v1/me`、`/v1/tasks/:id`、`/v1/openapi.readonly.json`：无业务必需 query；忽略或拒绝未知 query（实现任选，但不得用于绕过）。
+
+### 1.2 明确禁止（非穷尽 · 硬拒绝）
+
+适配层在本地拦截；**不得**向上游发出：
+
+| 类别 | 示例 |
+|------|------|
+| Claim / 写任务 | `POST /v1/tasks/:id/claim`、`.../claim/renew`、`PATCH /v1/tasks/:id` |
+| Evidence / Handoff 写 | `POST /v1/tasks/:id/evidence`、`POST /v1/tasks/:id/handoff` |
+| Approvals | `POST /v1/tasks/:id/approvals`、`POST /v1/approvals/:id/*` |
+| Owner / 凭证管理 | `/owner/*`、`/v1/credentials*` |
+| MCP 写工具 | `claim_task`、`add_evidence`、`add_handoff`、任何 write tool |
+| 其他 host / 方法 | 非钉死 base；`POST`/`PUT`/`PATCH`/`DELETE`（除将来明确允许的无鉴权探针外 — **当前一律禁止非 GET**） |
+
+**负向期望：** 同一 readonly token 对 `POST /v1/tasks/{id}/claim` → **403** `{ "error": "forbidden_scope", "required": "tasks:claim" }`（由 Worker 保证；适配层应根本不发此请求）。
+
+### 1.3 推荐主探针（B2 冒烟必过）
 
 | 字段 | 值 |
 |------|-----|
@@ -34,7 +101,7 @@
 | **完整 URL** | `https://waterfall-v3-preview.ezelxixineight.workers.dev/v1/tasks` |
 | **建议查询** | `?status=Ready`（可选；也可不加 filter） |
 | **所需 scope** | `tasks:read` |
-| **为何首选** | 单次调用即可证明：鉴权成功 + D1 SoT 有数据 + 响应非 mock；比 `/v1/me` 更能证明「读到了任务」，比 `context` 少一步 taskId 依赖 |
+| **为何首选** | 单次调用即可证明：鉴权成功 + D1 SoT 有数据 + 响应非 mock |
 
 **期望成功响应形状（200）：**
 
@@ -65,18 +132,17 @@
 }
 ```
 
-**负向期望（证明仍是只读）：** 同一 token 对 `POST /v1/tasks/{id}/claim` → **403** `{ "error": "forbidden_scope", "required": "tasks:claim" }`。
-
-### 配套探针（建议作为第 2、第 3 个 MCP tool）
+### 1.4 配套探针
 
 | 优先级 | 方法 / 路径 | 用途 | 成功形状要点 |
 |--------|-------------|------|----------------|
 | 认证自检 | `GET /v1/me` | 确认 actor 与 scopes | `{ "actor": { "kind": "agent", "id", "name", "scopes": ["tasks:read","evidence:read","handoff:read"], "auth": "agent_credential" } }` |
-| 上下文 | `GET /v1/tasks/{taskId}/context?mode=brief` | 规划/审查用 agentBrief | `{ "agentBrief": { "taskId", "title", "status", "priority", "blocked", "blockedReason", "claimHolder", "claimExpiresAt", "requirements", "bodyExcerpt", "latestHandoff", "evidenceSummaries" } }` |
+| 单任务 | `GET /v1/tasks/{taskId}` | 交叉核对 id/title/status | `{ "task": { "id", "title", "status", … } }` |
+| 上下文 | `GET /v1/tasks/{taskId}/context?mode=brief` | 规划/审查用 agentBrief | `{ "agentBrief": { "taskId", "title", "status", … } }` |
 
-**备援（同契约、非首选）：** Worker 已有 `POST /mcp`，readonly 凭证下 `tools/list` 仅见 `list_tasks` / `get_task_context`。Sites 适配层**优先走 REST**（契约清晰、易测）；若要复用 `/mcp`，仍须服务端持有同一 Bearer，且不得暴露写工具。
+**备援（同契约、非首选）：** Worker 已有 `POST /mcp`，readonly 凭证下 `tools/list` 仅见 `list_tasks` / `get_task_context`。Sites 适配层**优先走 REST**；若要复用 `/mcp`，仍须服务端持有同一 Bearer，且不得暴露写工具。**注意：** `/mcp` **不在** §1.1 GET 白名单内；若选用 MCP 备援须单独评审，默认 B2 Sites 路径不启。
 
-**无鉴权冒烟（可选）：** `GET /health` → `{ "status": "ok", "phase": "02D", "sot": "d1", ... }` — 仅证明 Preview 存活，**不能**代替 B2。
+**无鉴权冒烟（可选）：** `GET /health` → `{ "status": "ok", "phase": "02D", "sot": "d1", ... }` — 仅证明 Preview 存活，**不能**代替 B2 真 API 验收。
 
 ---
 
@@ -109,6 +175,7 @@ handoff:read
 | MCP tool（建议名） | 上游 | 所需 scope |
 |--------------------|------|------------|
 | `list_tasks` | `GET /v1/tasks` | `tasks:read` |
+| `get_task`（可选） | `GET /v1/tasks/{taskId}` | `tasks:read` |
 | `get_task_context` | `GET /v1/tasks/{taskId}/context` | `tasks:read` |
 | `get_me`（可选） | `GET /v1/me` | 任意有效 agent |
 
@@ -127,31 +194,37 @@ B1 的 mock `list_projects` **不得**在 B2 中继续返回 `mock: true` 冒充
 普通 ChatGPT 对话
   → Sites-hosted Personal Plugin (MCP)
       → Sites 服务端适配层（唯一持有 WATERFALL_READONLY_TOKEN）
-          → HTTPS GET Preview /v1/tasks | /v1/me | /v1/tasks/{id}/context
+          → HTTPS GET 钉死 Preview base + §1.1 白名单路径
               → Cloudflare Worker + D1（现有 Preview，不重建）
 ```
 
 - **不要**让浏览器或模型直接持有 token。  
 - **不要**改回 Custom GPT Actions。  
-- **不要**新建数据库或第二套任务 SoT。
+- **不要**新建数据库或第二套任务 SoT。  
+- **不要**改本仓 Worker / D1 / scopes / 生产域名（硬冻结）。
 
 ### 3.2 服务端安全存凭证
 
 1. 从密码管理器取出**现有** readonly 明文（若无：Owner 经 Access 打开 `/owner`，template=`readonly` 新签一枚；旧 executor 勿复用）。  
 2. 写入 Sites **server-only secret**，建议名：`WATERFALL_READONLY_TOKEN`。  
-3. 另存只读配置（非秘密）：`WATERFALL_API_BASE=https://waterfall-v3-preview.ezelxixineight.workers.dev`。  
+3. 另存只读配置（非秘密）：`WATERFALL_API_BASE=https://waterfall-v3-preview.ezelxixineight.workers.dev`（**精确字符串**）。  
 4. 启动自检（服务端，非工具）：`GET {BASE}/v1/me`；断言 `actor.kind === "agent"` 且 scopes ⊆ readonly 三件套；失败则**拒绝启动对外 MCP**（或所有 tool 直接返回配置错误）。  
 5. 日志只记 `actor.id`、HTTP status、error code；**永不**记 Authorization 头或 token 子串超过固定前缀策略（建议完全不记）。
 
-### 3.3 HTTPS 调用规范
+### 3.3 HTTPS 调用规范（含禁止 redirect）
 
-- 仅 `https://`；超时建议 10–15s；跟随重定向须仍落在同一 Preview host（或直接禁止 redirect）。  
+- 仅 `https://`；超时建议 10–15s。  
+- **钉死 base URL：** 请求 URL 的 origin 必须恒等于 `WATERFALL_API_BASE`（规范化后字节级一致）。  
+- **Forbid redirects（硬性）：**  
+  - HTTP client **`redirect: "manual"`**（或等价：不自动 follow）。  
+  - 若收到 **3xx**：视为上游异常 → 返回 `upstream_redirect_forbidden`（或 `upstream_unavailable`），**不得** follow 到 Location（无论同 host 还是跨 host）。  
+  - 禁止「先 follow 再校验最终 host」——避免 open-redirect / 中间人把 Bearer 带到第三方。  
 - 每个上游请求设置：  
-  - `Authorization: Bearer ${WATERFALL_READONLY_TOKEN}`  
+  - `Authorization: Bearer ${WATERFALL_READONLY_TOKEN}`（仅白名单需鉴权路径）  
   - `Accept: application/json`  
   - `User-Agent: waterfall-sites-connector/b2`（或等价）  
 - **允许的方法：** 仅 `GET`。任何 `POST`/`PATCH`/`PUT`/`DELETE` 在适配层硬拒绝（即使模型要求 claim）。  
-- **允许的路径前缀白名单：** `/v1/me`、`/v1/tasks`、`/v1/tasks/*/context`、可选 `/health`。拒绝 `/owner/*`、`/v1/credentials*`、`/*/claim*`、`/*/evidence`、`/*/handoff`、`/*/approvals`。
+- **允许的路径：** 仅 §1.1；拒绝一切未列出的 path（含 `/owner/*`、`/v1/credentials*`、`/*/claim*`、写 evidence/handoff/approvals）。
 
 ### 3.4 暴露为 MCP tools
 
@@ -169,28 +242,49 @@ B1 的 mock `list_projects` **不得**在 B2 中继续返回 `mock: true` 冒充
 - 行为：`GET {BASE}/v1/tasks/{taskId}/context?mode=...`。  
 - 优先 `brief` 以控制 token。
 
-可选 **`get_me`**：便于用户/模型确认身份与 scopes。
+可选 **`get_task`** / **`get_me`**：便于交叉核对与确认身份。
 
 从 `tools/list` **删除**写工具与 B1 mock `list_projects`（或保留但 description 标明废弃且调用返回明确错误）。
 
-### 3.5 失败时行为（适配层必须遵守）
+### 3.5 真数据交叉核对（B2 PASS 必过）
+
+Sites / MCP 工具输出的任务字段，必须与 **同一 Preview** 上以下任一独立通道一致：
+
+1. Owner Console（Access 保护的 `/owner` 任务视图），或  
+2. 直接 REST：`GET /v1/tasks` / `GET /v1/tasks/{id}`（同一 readonly Bearer，人工或脚本）。
+
+**核对字段（至少）：** `id` · `title` · `status`。
+
+| 规则 | 要求 |
+|------|------|
+| 同 task id | Sites 返回的 `id` 必须出现在 REST/Console 列表中 |
+| title / status | 同一 `id` 下三者字符串相等（trim 后） |
+| 禁止编造 | 404 / 空列表时不得填充虚构任务行 |
+| 记录 | 验收记录保留抽样行（id/title/status）与核对时间（Asia/Shanghai）；**永不**记录 token |
+
+未完成交叉核对 → **不得**标 B2 = PASS。
+
+### 3.6 失败时行为（适配层必须遵守）
 
 | 上游 / 情况 | MCP 工具应返回 |
 |-------------|----------------|
 | 缺 secret / 未配置 | 明确错误：`config_missing`；**不要**回落 mock 数据 |
 | 401 `unauthorized` / `credential_revoked` | 原样传递 error；提示 Owner 轮换/重签 readonly（不在对话中贴 token） |
-| 403 `forbidden_scope` | 传递 error；视为配置错误（误用了 executor 以外的错误模板或 scopes 被改） |
+| 403 `forbidden_scope` | 传递 error；视为配置错误（误用了非 readonly 模板或 scopes 被改） |
 | 404 `task_not_found` | 传递 error；工具调用失败，不编造任务 |
+| 3xx redirect | `upstream_redirect_forbidden`；不 follow |
 | 5xx / 网络超时 | `upstream_unavailable` + HTTP status（若有）；可重试 1 次后失败 |
 | 模型请求写操作 | 适配层拒绝：`write_path_blocked`（本地策略），**不发**上游写请求 |
+| path 不在白名单 | `path_not_allowed`；不发上游 |
 
 失败响应须为结构化 JSON（或 MCP error），且 **`mock` 不得为 true**。B2 验收对话中若再出现 `mock: true`，视为 **B2 FAIL**。
 
-### 3.6 本轮代码策略
+### 3.7 本轮代码策略
 
 - **默认：只改 Sites 侧适配层**（他仓 / Sites 工程）；本 `muki-kanban` 仓库 **无需**为 B2 改 Worker，除非发现 Preview 契约 bug。  
 - 若需改本仓 plugin 脚手架：先提案；仅当已有明确 B2 脚手架且改动极小时才动代码。  
-- 当前本仓**无** Sites Connector 源码；B1 mock Plugin 不在本仓库。
+- 当前本仓**无** Sites Connector 源码；B1 mock Plugin 不在本仓库。  
+- **硬冻结：** 不改 Waterfall Worker 代码、D1 schema、scopes、生产 `kanban.muki.work`；无 deploy。
 
 ---
 
@@ -202,8 +296,12 @@ B1 的 mock `list_projects` **不得**在 B2 中继续返回 `mock: true` 冒充
 2. **鉴权：** `get_me` 或响应可证明 `kind=agent` 且 scopes 仅为 readonly 三件套（或与之等价的上游断言）。  
 3. **只读硬边界：** 适配层无写 tool；若强行测 claim（REST 或误配），得 403 `forbidden_scope` 或适配层 `write_path_blocked`。  
 4. **密钥：** token 仅在 Sites server secret + 密码管理器；PR/日志/工具描述/聊天无明文。  
-5. **无扩权 / 无重建：** 未改 scope 模板、未开放写、未重建 D1、未新建付费依赖。  
-6. **可重复：** 至少两次独立对话或两次 tool 调用得到一致的非空 `tasks`（或与 Preview 当前种子一致的稳定集合）。
+5. **白名单 + 无 redirect：** 出站仅 §1.1；3xx 不 follow。  
+6. **真数据交叉核对：** §3.5 抽样 id/title/status 与 Console/REST 一致。  
+7. **无扩权 / 无重建：** 未改 scope 模板、未开放写、未重建 D1、未新建付费依赖。  
+8. **可重复：** 至少两次独立对话或两次 tool 调用得到一致的非空 `tasks`（或与 Preview 当前种子一致的稳定集合）。
+
+> **B2.0 当前：** 仅满足能力确认与文档契约的一部分 → **IN PROGRESS**，**未**达到上表 PASS。
 
 ### 4.2 失败退出（任一触发 → B2 FAIL / 停扩）
 
@@ -214,34 +312,38 @@ B1 的 mock `list_projects` **不得**在 B2 中继续返回 `mock: true` 冒充
 | X3 | 适配层或误配导致写成功（claim/update/evidence/handoff） | **立即 revoke**；回滚发布；在修复前禁用 Plugin |
 | X4 | 为「跑通」而扩大 scopes / 改用 executor token | FAIL；恢复 readonly；删除越权配置 |
 | X5 | Preview 持续 5xx / D1 不可用且超过约定窗口无法恢复 | 暂停 B2；不新建库「绕过」；先修 Preview |
-| X6 | 要求升级 Business 才能继续只读冒烟 | **不退出安全底线**；记录为产品限制；本路径以 Plus 为准（用户暂不考虑 Business） |
-| X7 | 回退到 Custom GPT Actions 作为主路径 | 拒绝；Actions 保持废弃 |
+| X6 | 要求升级 Business 才能继续只读冒烟 | **不退出安全底线**；记录为产品限制；本路径以 Plus 为准（Business deferred） |
+| X7 | 回退到 Custom GPT Actions 作为主路径 | 拒绝；Actions 保持 abandoned |
+| X8 | 跟随 3xx 至非钉死 base，或请求白名单外 path | FAIL；修复客户端后再测 |
+| X9 | Sites 输出与 Console/REST 同 id 的 title/status 不一致且无解释 | FAIL；禁止标 PASS |
 
 ### 4.3 B2 通过后仍未完成的事项（防范围膨胀）
 
 - 完整 Integration 验收（多工具稳定性、轮换演练、监控告警、生产域名等）→ **后续 Gate**。  
 - Issues 镜像、Kanban UI、executor 经 ChatGPT 写路径 → **不做**（写仍归 Cursor/Codex）。  
-- **再次强调：B1 PASS + 本文档 ≠ 已接真 API；B2 实测通过前 Integration 未完成。**
+- **再次强调：B1 PASS + B2.0 IN PROGRESS + 本文档 ≠ 已接真 API；B2 实测 + 交叉核对通过前 Integration 未完成。**
 
 ---
 
 ## 5. 人工操作清单（Owner）
 
-1. 确认 Preview `/health` → `phase: "02D"`。  
-2. Access 登录 `/owner`，确认或签发 **readonly** 凭证 → 密码管理器。  
-3. 将 token 配入 Sites server secret（不贴聊天）。  
-4. 部署/更新 Connector：去掉 mock `list_projects` 成功路径；实现 §3 tools。  
-5. 新开普通 ChatGPT 对话：调用 `list_tasks` → 核对无 mock、有真实 tasks。  
-6. 负向：确认无 claim 类 tool；必要时用独立脚本以同 token 打 `POST .../claim` 期望 403。  
-7. 将结果回写本评估文档 / 验收记录；**仅当 §4.1 全过** 才标 Gate B2 = PASS。
+1. 确认 Preview `/health` → `phase: "02D"`（已于 2026-12-12 18:42 Asia/Shanghai 测过一次）。  
+2. 确认 Plus 账户是否有独立 Secret 配置 UI；将结果回写进度表。  
+3. Access 登录 `/owner`，确认或签发 **readonly** 凭证 → 密码管理器。  
+4. 将 token 配入 Sites server secret（不贴聊天）。  
+5. 部署/更新 Connector：去掉 mock `list_projects` 成功路径；实现 §3 tools + §1 白名单 + 禁止 redirect。  
+6. 新开普通 ChatGPT 对话：调用 `list_tasks` → 核对无 mock、有真实 tasks。  
+7. **交叉核对：** 抽样 ≥1 条任务的 id/title/status，对照 Owner Console 或直接 REST。  
+8. 负向：确认无 claim 类 tool；必要时用独立脚本以同 token 打 `POST .../claim` 期望 403。  
+9. 将结果回写本评估文档 / 验收记录；**仅当 §4.1 全过** 才标 Gate B2 = PASS。
 
 ---
 
 ## 6. 四点摘要（给用户）
 
-1. **Endpoint：** `GET https://waterfall-v3-preview.ezelxixineight.workers.dev/v1/tasks`（建议 `?status=Ready`）；200 → `{ tasks: [ … ] }`。  
+1. **Endpoint 白名单：** 仅钉死 Preview host 上的 `GET` `/health` · `/v1/me` · `/v1/tasks` · `/v1/tasks/:id` · `/v1/tasks/:id/context` · `/v1/openapi.readonly.json`；**无** write/claim/handoff。  
 2. **认证：** Bearer + Owner 签发的 **`readonly`** token；scopes 仅 `tasks:read` · `evidence:read` · `handoff:read`。  
-3. **Sites 指令：** 服务端 secret 存 token → HTTPS 只读白名单 → MCP 暴露 `list_tasks` / `get_task_context`；失败返回结构化错误，**禁止** mock 回落。  
-4. **安全：** 无 mock、无泄密、无写成功、无扩权；泄密或误写 → 立即 revoke 并停扩。  
+3. **Sites 指令：** 服务端 secret 存 token → HTTPS 只读白名单 → **禁止 follow 3xx** → MCP 暴露 `list_tasks` / `get_task_context`；失败返回结构化错误，**禁止** mock 回落；输出须与 Console/REST 交叉核对。  
+4. **安全：** 无 mock、无泄密、无写成功、无扩权、无跨 host redirect；泄密或误写 → 立即 revoke 并停扩。  
 
-**尚未接真 API** — 当前文档为 B2 计划与指令，等待 Sites 适配层实施与实测。
+**B2.0 = IN PROGRESS** — 能力与契约已更新；Sites 适配层实测与真 token 任务读仍待完成。**Integration 未通过。**
