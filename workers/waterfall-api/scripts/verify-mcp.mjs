@@ -140,9 +140,10 @@ async function main() {
     const names = (listed.data?.result?.tools || []).map((t) => t.name);
     assert(
       listed.status === 200 &&
-        names.length === 7 &&
+        names.length === 8 &&
         names.includes('list_tasks') &&
-        names.includes('claim_task'),
+        names.includes('claim_task') &&
+        names.includes('suggest_owner_action'),
       'mcp.tools_list',
       { names }
     );

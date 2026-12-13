@@ -13,6 +13,7 @@ import {
   addHandoff,
   requestApproval,
 } from './tasks.js';
+import { suggestAction } from './actions.js';
 
 export const MCP_TOOL_DEFS = Object.freeze([
   {
@@ -106,6 +107,25 @@ export const MCP_TOOL_DEFS = Object.freeze([
       },
     },
   },
+  {
+    name: 'suggest_owner_action',
+    description:
+      'Suggest an Owner Action into Inbox (Stage B). Requires actions:suggest; idempotent on suggestionKey.',
+    inputSchema: {
+      type: 'object',
+      required: ['projectId', 'title', 'suggestedPriority', 'suggestionKey'],
+      properties: {
+        projectId: { type: 'string' },
+        title: { type: 'string' },
+        reason: { type: 'string' },
+        suggestedPriority: { type: 'string', enum: ['high', 'medium', 'low'] },
+        resumeUrl: { type: ['string', 'null'] },
+        phaseId: { type: 'string' },
+        sourceTaskId: { type: 'string' },
+        suggestionKey: { type: 'string' },
+      },
+    },
+  },
 ]);
 
 const TOOL_SCOPE = Object.freeze({
@@ -116,6 +136,7 @@ const TOOL_SCOPE = Object.freeze({
   add_evidence: 'evidence:write',
   add_handoff: 'handoff:write',
   request_approval: 'approvals:request',
+  suggest_owner_action: 'actions:suggest',
 });
 
 function mcpJson(data, status = 200) {
@@ -212,6 +233,10 @@ async function callTool(env, actor, name, args = {}) {
     case 'request_approval': {
       if (!args.taskId) return toolText({ error: 'taskId_required' }, true);
       const result = await requestApproval(env.DB, args.taskId, actor, args.note);
+      return toolText(result, !result.ok);
+    }
+    case 'suggest_owner_action': {
+      const result = await suggestAction(env.DB, actor, args);
       return toolText(result, !result.ok);
     }
     default:

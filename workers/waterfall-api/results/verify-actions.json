@@ -1,0 +1,241 @@
+{
+  "ok": true,
+  "stage": "B",
+  "ux": {
+    "verifiedCount": 3,
+    "failedCount": 0,
+    "verified": [
+      {
+        "name": "ux.1_submit_real_action",
+        "detail": {
+          "status": 200,
+          "data": {
+            "action": {
+              "id": "act_1242dd478aa940fd",
+              "projectId": "proj_waterfall_v3",
+              "title": "确认 Dashboard 信息架构",
+              "reason": "后端核心联动已验证，可以推进产品设计。",
+              "suggestedPriority": "high",
+              "resumeUrl": null,
+              "bucket": "inbox",
+              "userOrder": 10,
+              "phaseId": "phase_01b",
+              "sourceTaskId": null,
+              "suggestionKey": "waterfall-ia-v1",
+              "agent": {
+                "id": "agent_cursor",
+                "name": "Cursor Worker",
+                "platform": "cursor"
+              },
+              "createdAt": "2026-12-13T17:04:35.764Z",
+              "updatedAt": "2026-12-13T17:04:35.764Z",
+              "endedAt": null
+            },
+            "idempotent": false
+          }
+        }
+      },
+      {
+        "name": "ux.2_owner_readonly_sees_action",
+        "detail": {
+          "status": 200,
+          "seen": {
+            "id": "act_1242dd478aa940fd",
+            "projectId": "proj_waterfall_v3",
+            "title": "确认 Dashboard 信息架构",
+            "reason": "后端核心联动已验证，可以推进产品设计。",
+            "suggestedPriority": "high",
+            "resumeUrl": null,
+            "bucket": "inbox",
+            "userOrder": 10,
+            "phaseId": "phase_01b",
+            "sourceTaskId": null,
+            "suggestionKey": "waterfall-ia-v1",
+            "agent": {
+              "id": "agent_cursor",
+              "name": "Cursor Worker",
+              "platform": "cursor"
+            },
+            "createdAt": "2026-12-13T17:04:35.764Z",
+            "updatedAt": "2026-12-13T17:04:35.764Z",
+            "endedAt": null
+          },
+          "n": 1
+        }
+      },
+      {
+        "name": "ux.3_duplicate_key_no_second_row",
+        "detail": {
+          "dupId": "act_1242dd478aa940fd",
+          "count": 1,
+          "idempotent": true
+        }
+      }
+    ],
+    "failed": []
+  },
+  "tech": {
+    "verifiedCount": 12,
+    "failedCount": 0,
+    "verified": [
+      {
+        "name": "health.actionLoop_B",
+        "detail": {
+          "status": "ok",
+          "service": "waterfall-v3-preview",
+          "phase": "02D",
+          "actionLoop": "B",
+          "sot": "d1",
+          "mcp": "/mcp",
+          "openapiReadonly": "/v1/openapi.readonly.json",
+          "agentLoop": {
+            "claim": "POST /v1/tasks/{id}/claim",
+            "renew": "POST /v1/tasks/{id}/claim/renew",
+            "pendingApprovals": "GET /owner/api/approvals/pending"
+          },
+          "ownerActions": {
+            "suggest": "POST /v1/actions",
+            "read": "GET /owner/api/actions",
+            "dashboard": "GET /owner/api/dashboard"
+          },
+          "kanban": [
+            "Backlog",
+            "Ready",
+            "In Progress",
+            "Review",
+            "Done"
+          ]
+        }
+      },
+      {
+        "name": "tech.missing_scope_403",
+        "detail": {
+          "status": 403,
+          "data": {
+            "error": "forbidden_scope",
+            "required": "actions:suggest"
+          }
+        }
+      },
+      {
+        "name": "tech.wrong_project_403",
+        "detail": {
+          "status": 403,
+          "data": {
+            "ok": false,
+            "code": 403,
+            "error": "project_not_authorized",
+            "projectId": "proj_other"
+          }
+        }
+      },
+      {
+        "name": "tech.phase_cross_project_400",
+        "detail": {
+          "status": 400,
+          "data": {
+            "ok": false,
+            "code": 400,
+            "error": "phase_not_in_project"
+          }
+        }
+      },
+      {
+        "name": "tech.source_task_cross_project_400",
+        "detail": {
+          "status": 400,
+          "data": {
+            "ok": false,
+            "code": 400,
+            "error": "source_task_not_in_project"
+          }
+        }
+      },
+      {
+        "name": "tech.illegal_resume_scheme_400",
+        "detail": {
+          "status": 400,
+          "data": {
+            "ok": false,
+            "code": 400,
+            "error": "invalid_resume_url"
+          }
+        }
+      },
+      {
+        "name": "tech.title_too_long_400",
+        "detail": {
+          "status": 400,
+          "data": {
+            "ok": false,
+            "code": 400,
+            "error": "title_too_long",
+            "max": 200
+          }
+        }
+      },
+      {
+        "name": "tech.suggestionKey_required_400",
+        "detail": {
+          "status": 400,
+          "data": {
+            "ok": false,
+            "code": 400,
+            "error": "suggestionKey_required"
+          }
+        }
+      },
+      {
+        "name": "tech.agent_patch_forbidden",
+        "detail": {
+          "status": 403,
+          "data": {
+            "error": "forbidden",
+            "message": "Agents cannot PATCH action buckets"
+          }
+        }
+      },
+      {
+        "name": "tech.agent_cannot_owner_read",
+        "detail": {
+          "status": 403,
+          "data": {
+            "ok": false,
+            "code": 403,
+            "error": "owner_only"
+          }
+        }
+      },
+      {
+        "name": "tech.concurrent_unique_one_row",
+        "detail": {
+          "statuses": [
+            200,
+            200
+          ],
+          "ids": [
+            "act_8866cc7c57334cb2",
+            "act_8866cc7c57334cb2"
+          ],
+          "count": 1
+        }
+      },
+      {
+        "name": "tech.codex_no_suggest_scope",
+        "detail": {
+          "status": 403,
+          "data": {
+            "error": "forbidden_scope",
+            "required": "actions:suggest"
+          }
+        }
+      }
+    ],
+    "failed": []
+  },
+  "notes": [
+    "Environment: local wrangler + local D1 only. No prod deploy.",
+    "Pilot: agent_cursor has actions:suggest; agent_codex/agent_gpt do not."
+  ],
+  "finishedAt": "2026-12-13T17:04:35.879Z"
+}

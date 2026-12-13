@@ -13,8 +13,19 @@ npx wrangler d1 execute waterfall-v3-preview --local --file=./seeds/seed.local-c
 npm run verify:gpt-readonly
 npm run verify:agent-loop
 npm run verify:mcp
+npm run verify:actions
 npm run verify:local
 ```
+
+## Owner Actions (Stage B · local / isolated Preview only)
+
+| Method | Path | Auth | Notes |
+|--------|------|------|-------|
+| POST | `/v1/actions` | Agent Bearer + `actions:suggest` | Suggest → Inbox; DB idempotent on `suggestionKey` |
+| GET | `/owner/api/actions` | Owner (Access / local DEV) | Read actions + projects |
+| GET | `/owner/api/dashboard` | Owner | Same payload as `/owner/api/actions` |
+
+Pilot: only Cursor executor should hold `actions:suggest`. Default `executor` template does **not** include it. Do not apply Stage B credentials to production D1.
 
 ## GPT read-only (02D) → Sites path (B1+)
 

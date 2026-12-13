@@ -19,6 +19,7 @@ import {
   rotateCredential,
   revokeCredential,
 } from './credentials.js';
+import { suggestAction, listOwnerDashboard } from './actions.js';
 import { ownerConsoleHtml } from './owner-console.js';
 import { handleMcp } from './mcp.js';
 import { openApiFull, openApiReadonly } from './openapi-readonly.js';
@@ -149,6 +150,7 @@ export default {
         status: 'ok',
         service: 'waterfall-v3-preview',
         phase: '02D',
+        actionLoop: 'B',
         sot: 'd1',
         mcp: '/mcp',
         openapiReadonly: '/v1/openapi.readonly.json',
@@ -156,6 +158,11 @@ export default {
           claim: 'POST /v1/tasks/{id}/claim',
           renew: 'POST /v1/tasks/{id}/claim/renew',
           pendingApprovals: 'GET /owner/api/approvals/pending',
+        },
+        ownerActions: {
+          suggest: 'POST /v1/actions',
+          read: 'GET /owner/api/actions',
+          dashboard: 'GET /owner/api/dashboard',
         },
         kanban: STATUSES,
       });
@@ -201,6 +208,37 @@ export default {
       if (error) return error;
       const result = await listPendingApprovals(env.DB, actor);
       return ownerJson(result, result.ok ? 200 : result.code);
+    }
+
+    // Stage B — Owner read of suggested Actions (+ projects). Agent Bearer → 403.
+    if (
+      request.method === 'GET' &&
+      (pathname === '/owner/api/actions' || pathname === '/owner/api/dashboard')
+    ) {
+      const { actor, error } = await withActor(env, request, null);
+      if (error) return error;
+      const result = await listOwnerDashboard(env.DB, actor);
+      return ownerJson(result, result.ok ? 200 : result.code);
+    }
+
+    // Stage B — Agent suggest Action into Inbox (scope actions:suggest).
+    if (request.method === 'POST' && pathname === '/v1/actions') {
+      const { actor, error } = await withActor(env, request, 'actions:suggest');
+      if (error) return error;
+      const body = await readJson(request);
+      if (!body) return json({ error: 'invalid_json' }, 400);
+      const result = await suggestAction(env.DB, actor, body);
+      if (!result.ok) return json(result, result.code);
+      return json({ action: result.action, idempotent: !!result.idempotent }, 200);
+    }
+
+    // Stage C will own Owner PATCH. Stage B: Agent must not mutate buckets.
+    const ownerActionPatch = pathname.match(/^\/owner\/api\/actions\/([^/]+)$/);
+    if (ownerActionPatch && request.method === 'PATCH') {
+      return ownerJson({ error: 'not_implemented', stage: 'C' }, 404);
+    }
+    if (request.method === 'PATCH' && pathname.match(/^\/v1\/actions\/([^/]+)$/)) {
+      return json({ error: 'forbidden', message: 'Agents cannot PATCH action buckets' }, 403);
     }
 
     const ownerCredAction = pathname.match(/^\/owner\/api\/credentials\/([^/]+)\/(rotate|revoke)$/);

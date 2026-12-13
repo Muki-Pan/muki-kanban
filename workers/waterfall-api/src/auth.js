@@ -12,6 +12,8 @@ export const ALL_AGENT_SCOPES = Object.freeze([
   'handoff:read',
   'handoff:write',
   'approvals:request',
+  // Stage B — Owner Action suggest only (pilot: grant explicitly to Cursor executor; not in default templates).
+  'actions:suggest',
   ...RESERVED_SCOPES,
 ]);
 
