@@ -9,6 +9,7 @@
         "status": "ok",
         "service": "waterfall-v3-preview",
         "phase": "02D",
+        "actionLoop": "B",
         "sot": "d1",
         "mcp": "/mcp",
         "openapiReadonly": "/v1/openapi.readonly.json",
@@ -16,6 +17,11 @@
           "claim": "POST /v1/tasks/{id}/claim",
           "renew": "POST /v1/tasks/{id}/claim/renew",
           "pendingApprovals": "GET /owner/api/approvals/pending"
+        },
+        "ownerActions": {
+          "suggest": "POST /v1/actions",
+          "read": "GET /owner/api/actions",
+          "dashboard": "GET /owner/api/dashboard"
         },
         "kanban": [
           "Backlog",
@@ -48,7 +54,8 @@
           "update_task",
           "add_evidence",
           "add_handoff",
-          "request_approval"
+          "request_approval",
+          "suggest_owner_action"
         ]
       }
     },
@@ -93,5 +100,5 @@
     "MCP JSON mode over POST /mcp; Bearer scopes mirror REST.",
     "cursor-mcp.example.json uses placeholders only — never commit live tokens."
   ],
-  "finishedAt": "2026-12-12T13:19:13.935Z"
+  "finishedAt": "2026-12-13T17:05:28.376Z"
 }

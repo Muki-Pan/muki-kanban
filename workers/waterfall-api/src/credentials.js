@@ -2,6 +2,8 @@ import { ALL_AGENT_SCOPES, RESERVED_SCOPES, isLocalDevEnv } from './auth.js';
 import { sha256Hex, newId, nowIso } from './crypto.js';
 
 export const SCOPE_TEMPLATES = Object.freeze({
+  // Stage B: actions:suggest is grantable but NOT in default executor —
+  // pilot grants it only to the Cursor credential (local seed / explicit mint).
   executor: Object.freeze([
     'tasks:read',
     'tasks:claim',
@@ -100,11 +102,17 @@ export function resolveScopes({ template, scopes } = {}) {
   if (template) {
     resolved = [...SCOPE_TEMPLATES[template]];
     if (requested.length > 0) {
-      const extra = requested.filter((s) => !resolved.includes(s));
+      // Pilot Stage B: executor may explicitly add actions:suggest; still not in default template.
+      const allowedExtra =
+        template === 'executor' ? new Set(['actions:suggest']) : new Set();
+      const extra = requested.filter((s) => !resolved.includes(s) && !allowedExtra.has(s));
       if (extra.length) {
         return { ok: false, code: 400, error: 'template_scope_mismatch', extra };
       }
-      if (template === 'readonly' && requested.some((s) => WRITE_SCOPES.has(s))) {
+      for (const s of requested) {
+        if (allowedExtra.has(s) && !resolved.includes(s)) resolved.push(s);
+      }
+      if (template === 'readonly' && requested.some((s) => WRITE_SCOPES.has(s) || s === 'actions:suggest')) {
         return { ok: false, code: 400, error: 'readonly_cannot_include_write_scopes' };
       }
     }
