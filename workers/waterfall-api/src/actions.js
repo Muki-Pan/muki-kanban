@@ -10,10 +10,15 @@ export const FIELD_LIMITS = Object.freeze({
   title: 200,
   reason: 500,
   suggestionKey: 128,
+  /** Absolute http(s) Resume URL max length (chars). */
+  resumeUrl: 2048,
 });
 
 const PRIORITIES = new Set(['high', 'medium', 'low']);
 const USER_ORDER_STEP = 10;
+
+/** Characters unsafe for later HTML/attr rendering of Resume links (stage C must still escape). */
+const RESUME_UNSAFE_CHARS = /[\u0000-\u001F\u007F<>"'`\\]/;
 
 /** Pilot allowlist: agents with actions:suggest may only target these projects. */
 export function isProjectAllowedForSuggest(projectId) {
@@ -72,26 +77,44 @@ function phaseState(row, index, activeIndex) {
   return 'upcoming';
 }
 
+/**
+ * Resume URL gate for Stage B suggest.
+ * null / "" OK. Otherwise: absolute http(s), length-capped, no embedded credentials,
+ * no control / HTML-special characters. Stage C UI must still escape when rendering.
+ */
 export function isAllowedResumeUrl(value) {
   if (value == null || value === '') return true;
   if (typeof value !== 'string') return false;
+  const raw = value.trim();
+  if (raw !== value) return false; // reject leading/trailing whitespace
+  if (raw.length > FIELD_LIMITS.resumeUrl) return false;
+  if (RESUME_UNSAFE_CHARS.test(raw)) return false;
+  if (/\s/.test(raw)) return false;
+
   let u;
   try {
-    u = new URL(value);
+    u = new URL(raw);
   } catch {
     return false;
   }
-  return u.protocol === 'http:' || u.protocol === 'https:';
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+  // Reject embedded credentials: https://user:pass@host/...
+  if (u.username !== '' || u.password !== '') return false;
+  if (!u.hostname) return false;
+  return true;
 }
 
-async function nextInboxOrder(db, projectId) {
+/**
+ * Append to Owner's global Inbox order (all projects).
+ * Per-project max would scramble a multi-project Inbox sorted by user_order alone.
+ */
+async function nextInboxOrder(db) {
   const row = await db
     .prepare(
       `SELECT COALESCE(MAX(user_order), 0) AS max_order
        FROM owner_actions
-       WHERE project_id = ? AND bucket = 'inbox'`
+       WHERE bucket = 'inbox'`
     )
-    .bind(projectId)
     .first();
   return (row?.max_order || 0) + USER_ORDER_STEP;
 }
@@ -109,14 +132,15 @@ async function getActionBySuggestionKey(db, projectId, suggestionKey) {
 
 /**
  * Agent POST /v1/actions — suggest into Inbox.
- * Idempotent on (project_id, suggestion_key) when key is non-null.
+ * Authorized Agents only (not Owner). Idempotent on (project_id, suggestion_key).
  */
 export async function suggestAction(db, actor, body = {}) {
   if (!actor || actor.kind === 'revoked') {
     return { ok: false, code: 401, error: 'unauthorized' };
   }
-  if (actor.kind !== 'agent' && actor.kind !== 'owner') {
-    return { ok: false, code: 403, error: 'agent_or_owner_required' };
+  // agent_credential_id FK → agent_credentials; Owner ids are not valid FK targets.
+  if (actor.kind !== 'agent') {
+    return { ok: false, code: 403, error: 'agent_only' };
   }
 
   if (body && (body.bucket != null || body.userOrder != null || body.endedAt != null)) {
@@ -157,6 +181,9 @@ export async function suggestAction(db, actor, body = {}) {
 
   let resumeUrl = null;
   if (body.resumeUrl != null && body.resumeUrl !== '') {
+    if (typeof body.resumeUrl === 'string' && body.resumeUrl.length > FIELD_LIMITS.resumeUrl) {
+      return { ok: false, code: 400, error: 'resume_url_too_long', max: FIELD_LIMITS.resumeUrl };
+    }
     if (!isAllowedResumeUrl(body.resumeUrl)) {
       return { ok: false, code: 400, error: 'invalid_resume_url' };
     }
@@ -202,8 +229,8 @@ export async function suggestAction(db, actor, body = {}) {
     }
   }
 
-  // Identity only from authenticated credential — ignore body agent* fields.
-  const agentCredentialId = actor.kind === 'agent' ? actor.id : actor.id;
+  // Identity ONLY from authenticated agent credential — ignore forged body agent* fields.
+  const agentCredentialId = actor.id;
   const agentLabel = actor.name || actor.id;
   const agentPlatform = deriveAgentPlatform(actor.id, actor.name);
 
@@ -215,7 +242,7 @@ export async function suggestAction(db, actor, body = {}) {
 
   const id = newId('act');
   const at = nowIso();
-  const userOrder = await nextInboxOrder(db, projectId);
+  const userOrder = await nextInboxOrder(db);
 
   try {
     await db
@@ -261,6 +288,7 @@ export async function suggestAction(db, actor, body = {}) {
 
 /**
  * Owner GET — actions + projects for Dashboard B read path.
+ * Actions ordered by bucket then global user_order (stable across projects).
  */
 export async function listOwnerDashboard(db, actor) {
   if (!actor || actor.kind !== 'owner') {

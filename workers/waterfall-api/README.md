@@ -21,9 +21,14 @@ npm run verify:local
 
 | Method | Path | Auth | Notes |
 |--------|------|------|-------|
-| POST | `/v1/actions` | Agent Bearer + `actions:suggest` | Suggest → Inbox; DB idempotent on `suggestionKey` |
+| POST | `/v1/actions` | **Agent** Bearer + `actions:suggest` | Suggest → Inbox; DB idempotent on `suggestionKey`; Owner → `403 agent_only` |
 | GET | `/owner/api/actions` | Owner (Access / local DEV) | Read actions + projects |
 | GET | `/owner/api/dashboard` | Owner | Same payload as `/owner/api/actions` |
+
+- Inbox `user_order` append uses **global** `MAX(user_order)` for `bucket=inbox` (multi-project safe).
+- Resume URL: http(s) only; length ≤ 2048; no embedded credentials; rejects control/HTML-special chars. **Stage C must** escape untrusted title/reason/resumeUrl when rendering.
+- `npm run verify:actions` uses temp `--persist-to` + `--env-file` (does not wipe `.wrangler/state` or overwrite `.dev.vars`).
+- **CI distinction:** Pages/GitHub CI green ≠ Action backend acceptance; use `verify:actions`.
 
 Pilot: only Cursor executor should hold `actions:suggest`. Default `executor` template does **not** include it. Do not apply Stage B credentials to production D1.
 

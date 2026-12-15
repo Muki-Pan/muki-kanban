@@ -1,6 +1,15 @@
 {
   "ok": true,
   "stage": "B",
+  "isolation": {
+    "persistDirWasTemp": true,
+    "wroteUserDevVars": false,
+    "deletedUserWranglerState": false
+  },
+  "ciDistinction": {
+    "pagesOrGithubCi": "Not equivalent to Action backend acceptance",
+    "backendAcceptance": "npm run verify:actions (this report)"
+  },
   "ux": {
     "verifiedCount": 3,
     "failedCount": 0,
@@ -11,7 +20,7 @@
           "status": 200,
           "data": {
             "action": {
-              "id": "act_1242dd478aa940fd",
+              "id": "act_e515cc13557f4f5c",
               "projectId": "proj_waterfall_v3",
               "title": "确认 Dashboard 信息架构",
               "reason": "后端核心联动已验证，可以推进产品设计。",
@@ -27,8 +36,8 @@
                 "name": "Cursor Worker",
                 "platform": "cursor"
               },
-              "createdAt": "2026-12-13T17:04:35.764Z",
-              "updatedAt": "2026-12-13T17:04:35.764Z",
+              "createdAt": "2026-12-15T06:24:44.534Z",
+              "updatedAt": "2026-12-15T06:24:44.534Z",
               "endedAt": null
             },
             "idempotent": false
@@ -40,7 +49,7 @@
         "detail": {
           "status": 200,
           "seen": {
-            "id": "act_1242dd478aa940fd",
+            "id": "act_e515cc13557f4f5c",
             "projectId": "proj_waterfall_v3",
             "title": "确认 Dashboard 信息架构",
             "reason": "后端核心联动已验证，可以推进产品设计。",
@@ -56,8 +65,8 @@
               "name": "Cursor Worker",
               "platform": "cursor"
             },
-            "createdAt": "2026-12-13T17:04:35.764Z",
-            "updatedAt": "2026-12-13T17:04:35.764Z",
+            "createdAt": "2026-12-15T06:24:44.534Z",
+            "updatedAt": "2026-12-15T06:24:44.534Z",
             "endedAt": null
           },
           "n": 1
@@ -66,7 +75,7 @@
       {
         "name": "ux.3_duplicate_key_no_second_row",
         "detail": {
-          "dupId": "act_1242dd478aa940fd",
+          "dupId": "act_e515cc13557f4f5c",
           "count": 1,
           "idempotent": true
         }
@@ -75,7 +84,7 @@
     "failed": []
   },
   "tech": {
-    "verifiedCount": 12,
+    "verifiedCount": 27,
     "failedCount": 0,
     "verified": [
       {
@@ -108,6 +117,24 @@
         }
       },
       {
+        "name": "tech.resume_null_ok"
+      },
+      {
+        "name": "tech.resume_https_ok"
+      },
+      {
+        "name": "tech.resume_js_scheme_rejected"
+      },
+      {
+        "name": "tech.resume_embedded_credentials_rejected"
+      },
+      {
+        "name": "tech.resume_too_long_rejected"
+      },
+      {
+        "name": "tech.resume_special_chars_rejected"
+      },
+      {
         "name": "tech.missing_scope_403",
         "detail": {
           "status": 403,
@@ -118,7 +145,28 @@
         }
       },
       {
-        "name": "tech.wrong_project_403",
+        "name": "tech.codex_no_suggest_scope",
+        "detail": {
+          "status": 403,
+          "data": {
+            "error": "forbidden_scope",
+            "required": "actions:suggest"
+          }
+        }
+      },
+      {
+        "name": "tech.owner_cannot_suggest_agent_only",
+        "detail": {
+          "status": 403,
+          "data": {
+            "ok": false,
+            "code": 403,
+            "error": "agent_only"
+          }
+        }
+      },
+      {
+        "name": "tech.pilot_project_boundary_403",
         "detail": {
           "status": 403,
           "data": {
@@ -130,7 +178,7 @@
         }
       },
       {
-        "name": "tech.phase_cross_project_400",
+        "name": "tech.real_cross_project_phase_400",
         "detail": {
           "status": 400,
           "data": {
@@ -141,7 +189,7 @@
         }
       },
       {
-        "name": "tech.source_task_cross_project_400",
+        "name": "tech.real_cross_project_task_400",
         "detail": {
           "status": 400,
           "data": {
@@ -152,7 +200,26 @@
         }
       },
       {
+        "name": "tech.forged_agent_identity_ignored",
+        "detail": {
+          "id": "agent_cursor",
+          "name": "Cursor Worker",
+          "platform": "cursor"
+        }
+      },
+      {
         "name": "tech.illegal_resume_scheme_400",
+        "detail": {
+          "status": 400,
+          "data": {
+            "ok": false,
+            "code": 400,
+            "error": "invalid_resume_url"
+          }
+        }
+      },
+      {
+        "name": "tech.resume_embedded_credentials_api_400",
         "detail": {
           "status": 400,
           "data": {
@@ -214,28 +281,106 @@
             200
           ],
           "ids": [
-            "act_8866cc7c57334cb2",
-            "act_8866cc7c57334cb2"
+            "act_54ea11f3d49b4f81",
+            "act_54ea11f3d49b4f81"
           ],
           "count": 1
         }
       },
       {
-        "name": "tech.codex_no_suggest_scope",
+        "name": "tech.global_inbox_user_order_append",
         "detail": {
-          "status": 403,
-          "data": {
-            "error": "forbidden_scope",
-            "required": "actions:suggest"
-          }
+          "firstOrder": 10,
+          "secondOrder": 40
+        }
+      },
+      {
+        "name": "tech.mcp_suggest_owner_action_ok",
+        "detail": {
+          "ok": true,
+          "action": {
+            "id": "act_547668e75d6f44ee",
+            "projectId": "proj_waterfall_v3",
+            "title": "MCP suggest real call",
+            "reason": "verify MCP mirror",
+            "suggestedPriority": "medium",
+            "resumeUrl": null,
+            "bucket": "inbox",
+            "userOrder": 50,
+            "phaseId": "phase_01b",
+            "sourceTaskId": null,
+            "suggestionKey": "mcp-suggest-v1",
+            "agent": {
+              "id": "agent_cursor",
+              "name": "Cursor Worker",
+              "platform": "cursor"
+            },
+            "createdAt": "2026-12-15T06:24:44.721Z",
+            "updatedAt": "2026-12-15T06:24:44.721Z",
+            "endedAt": null
+          },
+          "idempotent": false
+        }
+      },
+      {
+        "name": "tech.mcp_suggest_duplicate_idempotent",
+        "detail": {
+          "ok": true,
+          "action": {
+            "id": "act_547668e75d6f44ee",
+            "projectId": "proj_waterfall_v3",
+            "title": "MCP suggest real call",
+            "reason": "verify MCP mirror",
+            "suggestedPriority": "medium",
+            "resumeUrl": null,
+            "bucket": "inbox",
+            "userOrder": 50,
+            "phaseId": "phase_01b",
+            "sourceTaskId": null,
+            "suggestionKey": "mcp-suggest-v1",
+            "agent": {
+              "id": "agent_cursor",
+              "name": "Cursor Worker",
+              "platform": "cursor"
+            },
+            "createdAt": "2026-12-15T06:24:44.721Z",
+            "updatedAt": "2026-12-15T06:24:44.721Z",
+            "endedAt": null
+          },
+          "idempotent": true
+        }
+      },
+      {
+        "name": "tech.mcp_suggest_no_permission",
+        "detail": {
+          "error": "forbidden_scope",
+          "required": "actions:suggest"
+        }
+      },
+      {
+        "name": "tech.verify_isolation_dev_vars",
+        "detail": {
+          "existedBefore": true,
+          "existsAfter": true
+        }
+      },
+      {
+        "name": "tech.verify_isolation_persist_to_temp",
+        "detail": {
+          "persistDir": "/tmp/wf-actions-persist-ktDej1",
+          "userStateExisted": true,
+          "note": "no rmSync of user .wrangler/state; --persist-to temp only"
         }
       }
     ],
     "failed": []
   },
   "notes": [
-    "Environment: local wrangler + local D1 only. No prod deploy.",
-    "Pilot: agent_cursor has actions:suggest; agent_codex/agent_gpt do not."
+    "Environment: isolated temp --persist-to + --env-file; no prod deploy.",
+    "Pilot: agent_cursor has actions:suggest; agent_codex/agent_gpt do not; Owner cannot suggest.",
+    "CI note: Cloudflare/GitHub Pages CI green is NOT Stage B Action backend acceptance; use verify:actions.",
+    "user_order: new Inbox suggestions append using global MAX(user_order) for bucket=inbox (multi-project safe).",
+    "Stage C must-verify: Dashboard must escape/safe-render untrusted title/reason/resumeUrl (not implemented in B)."
   ],
-  "finishedAt": "2026-12-13T17:04:35.879Z"
+  "finishedAt": "2026-12-15T06:24:44.743Z"
 }
