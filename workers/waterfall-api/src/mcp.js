@@ -252,7 +252,11 @@ async function handleRpc(env, actor, msg) {
       rpcResult(id, {
         protocolVersion: params?.protocolVersion || '2024-11-05',
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'waterfall-v3-preview', version: '0.4.0', phase: '02D' },
+        serverInfo: {
+          name: env.SERVICE_NAME || 'waterfall-v3-preview',
+          version: '0.4.0',
+          phase: '02D',
+        },
       })
     );
   }
@@ -297,7 +301,7 @@ export async function handleMcp(env, request) {
   if (request.method === 'GET') {
     // Stateless JSON mode: no SSE stream. Advertise briefly for probes.
     return mcpJson({
-      name: 'waterfall-v3-preview',
+      name: env.SERVICE_NAME || 'waterfall-v3-preview',
       phase: '02D',
       transport: 'streamable-http-json',
       tools: MCP_TOOL_DEFS.map((t) => t.name),

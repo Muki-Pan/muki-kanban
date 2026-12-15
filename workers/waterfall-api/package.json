@@ -15,6 +15,8 @@
     "verify:agent-loop": "node scripts/verify-agent-loop.mjs",
     "verify:gpt-readonly": "node scripts/verify-gpt-readonly.mjs",
     "verify:actions": "node scripts/verify-actions.mjs",
+    "verify:action-b-preview": "node scripts/verify-action-b-preview.mjs",
+    "mint:action-b-pilot": "node scripts/mint-action-b-pilot.mjs",
     "rotate:remote": "node scripts/rotate-remote-credentials.mjs",
     "rotate:remote-live": "node scripts/remote-rotate-live.mjs",
     "verify:remote-security": "node scripts/verify-remote-security.mjs",

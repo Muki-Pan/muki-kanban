@@ -3,4 +3,5 @@
 node_modules/
 dist/
 results/remote-agent-tokens.json
+results/action-b-pilot-token.local.json
 results/security-*.json

@@ -148,7 +148,7 @@ export default {
     if (request.method === 'GET' && pathname === '/health') {
       return json({
         status: 'ok',
-        service: 'waterfall-v3-preview',
+        service: env.SERVICE_NAME || 'waterfall-v3-preview',
         phase: '02D',
         actionLoop: 'B',
         sot: 'd1',
