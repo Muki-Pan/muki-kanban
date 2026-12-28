@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { projects, validateCheckpoint } from '../skills/waterfall/scripts/contract.mjs';
 import { githubRepo, inspectLocal, preflight } from '../skills/waterfall/scripts/inspect.mjs';
 import { report } from '../skills/waterfall/scripts/report.mjs';
+import { connection } from '../skills/waterfall/scripts/memory.mjs';
 
 const [project] = projects;
 const script = resolve('skills/waterfall/scripts/waterfall.mjs');
@@ -36,12 +37,13 @@ function fixture(t) {
   const live = { remoteHead: head, baseHead: base, base: 'main', related: [] };
   // No real GitHub or Worker traffic, including on machines with credentials.
   writeFileSync(join(root, 'gh'), '#!/bin/sh\nexit 1\n', { mode: 0o700 });
-  const run = (...args) => {
+  const runWith = (env, ...args) => {
     const result = spawnSync(process.execPath, [script, ...args, '--json'], { cwd: dir, encoding: 'utf8',
-      env: { HOME: root, PATH: root + ':' + process.env.PATH, WATERFALL_HOME: state, WATERFALL_PROJECTS_DIR: root } });
+      env: { HOME: root, PATH: root + ':' + process.env.PATH, WATERFALL_HOME: state, WATERFALL_PROJECTS_DIR: root, ...env } });
     return { code: result.status, rows: JSON.parse(result.stdout || '[]'), stderr: result.stderr };
   };
-  return { root, state, dir, git, base, head, live, run };
+  const run = (...args) => runWith({}, ...args);
+  return { root, state, dir, git, base, head, live, run, runWith };
 }
 
 test('origin identity accepts GitHub SSH and HTTPS, rejects lookalikes and embedded credentials', () => {
@@ -219,4 +221,106 @@ test('offline receipts outrank device time without a GET cache or edits to old d
   assert.match(report(row, true), /v2 · 同步回执/);
   assert.ok(!readdirSync(join(state, project.key)).includes('shared.json'));
   assert.deepEqual(JSON.parse(readFileSync(old.path)), old.record);
+});
+
+test('Preview is opt-in, keeps only a Keychain reference and never lends it to another target', async t => {
+  const { root, state } = fixture(t);
+  const profile = join(root, '.waterfall', 'preview.json');
+  const reference = { service: 'Waterfall.Preview.Test', account: 'wf_test' };
+  const env = { HOME: root };
+  const lookup = t.mock.fn(async () => 'wf_live_' + 'test');
+  assert.equal(await connection('read', env, lookup), null);
+  mkdirSync(join(root, '.waterfall'));
+  writeFileSync(profile, JSON.stringify({ read: reference }));
+  assert.equal(await connection('read', { ...env, WATERFALL_HOME: state }, lookup), null);
+  await assert.rejects(connection('append', env, lookup), /只读/);
+  const local = { ...env, WATERFALL_MEMORY_URL: 'http://127.0.0.1:7777' };
+  await assert.rejects(connection('read', local, lookup), /未配置/);
+  const explicit = { ...local, WATERFALL_MEMORY_READ_TOKEN: 'local-only' };
+  assert.deepEqual(await connection('read', explicit, lookup), { base: local.WATERFALL_MEMORY_URL, token: 'local-only' });
+  await assert.rejects(connection('read', { ...explicit, WATERFALL_MEMORY_URL: 'https://example.org' }, lookup), /地址/);
+  assert.equal(lookup.mock.callCount(), 0);
+  const config = await connection('read', env, lookup);
+  assert.equal(config.base, 'https://waterfall-v3-preview.ezelxixineight.workers.dev');
+  assert.deepEqual(lookup.mock.calls[0].arguments, [reference]);
+  await assert.rejects(connection('read', env, async () => { throw new Error('private details'); }),
+    { message: '无法读取 Preview 钥匙串凭证' });
+  writeFileSync(profile, JSON.stringify({ read: { ...reference, service: 'Other.App' } }));
+  await assert.rejects(connection('read', env, lookup), /配置无效/);
+  assert.equal(lookup.mock.callCount(), 1);
+});
+
+test('preview samples retain the sync baseline without becoming suggested development actions', t => {
+  const { run, state } = fixture(t);
+  const local = run('checkpoint', 'waterfall', '--next', '继续评审').rows[0].record;
+  const record = run('checkpoint', 'waterfall', '--dry-run', '--done', 'Preview 跨端验收样本 TEST',
+    '--risk', '测试记录，不代表产品开发进展', '--next', '仅作测试').rows[0].record;
+  const memory = { projectId: project.id, version: 1, checkedAt: record.createdAt,
+    entries: [{ version: 1, checkpoint: record, savedAt: record.createdAt }] };
+  const store = join(state, project.key, 'shared.json');
+  writeFileSync(store, JSON.stringify(memory));
+  const snapshot = run('dashboard', 'waterfall', '--quick').rows[0];
+  assert.equal(snapshot.history.sampleCount, 1);
+  assert.deepEqual(snapshot.history.recent.map(e => e.checkpoint.id), [local.id]);
+  assert.match(report(snapshot), /共享仅有验收样本/);
+  assert.match(report(snapshot), /继续评审/);
+  assert.doesNotMatch(report(snapshot, true), /仅作测试|先核对共享/);
+  assert.equal(run('checkpoint', 'waterfall', '--dry-run').rows[0].record.baseVersion, 1);
+  const real = { ...record, baseVersion: 1, done: '修复问题', next: '核对真实结果', risk: '待确认',
+    id: run('checkpoint', 'waterfall', '--dry-run').rows[0].record.id };
+  memory.version = 2;
+  memory.entries.unshift({ version: 2, checkpoint: real, savedAt: record.createdAt });
+  writeFileSync(store, JSON.stringify(memory));
+  const resumed = run('resume', 'waterfall', '--quick').rows[0];
+  assert.match(report(resumed, true), /先核对共享 v2/);
+  assert.match(report(resumed, true), /共享 v2 下一步 · 核对真实结果/);
+  assert.doesNotMatch(report(resumed, true), /仅作测试|共享仅有/);
+});
+
+test('a branch outside the most recent ten is not reported as never checkpointed', t => {
+  const { run, state } = fixture(t);
+  const record = run('checkpoint', 'waterfall', '--dry-run').rows[0].record;
+  const entries = Array.from({ length: 10 }, (_, i) => ({
+    version: 11 - i, savedAt: record.createdAt,
+    checkpoint: { ...record, id: crypto.randomUUID(), baseVersion: 10 - i, branch: 'other' },
+  }));
+  mkdirSync(join(state, project.key), { recursive: true });
+  writeFileSync(join(state, project.key, 'shared.json'), JSON.stringify({
+    projectId: project.id, version: 11, entries, checkedAt: record.createdAt,
+  }));
+  const row = run('resume', 'waterfall', '--quick').rows[0];
+  assert.match(report(row, true), /最近 10 条中未找到本分支交接，更早的记录尚未核实/);
+});
+
+test('a live read retries one transient failure, preserves the cache on denial and never retries POST', t => {
+  const { root, state, run, runWith } = fixture(t);
+  const record = run('checkpoint', 'waterfall').rows[0].record;
+  const stub = join(root, 'worker.mjs');
+  const events = join(root, 'calls');
+  writeFileSync(stub, `
+    import { appendFileSync } from 'node:fs';
+    let calls = 0;
+    globalThis.fetch = async (url, { method }) => {
+      appendFileSync(${JSON.stringify(events)}, method + '\\n');
+      if (method === 'POST') throw new Error('private request details');
+      if (process.env.DENIED) return Response.json({ error: 'forbidden_scope' }, { status: 403 });
+      if (!calls++) return new Response(null, { status: 503 });
+      return Response.json({ ok: true, projectId: '${project.id}', version: 0, entries: [] });
+    };
+  `);
+  const env = { NODE_OPTIONS: '--import="' + stub + '"', WATERFALL_MEMORY_URL: 'http://127.0.0.1:7777',
+    WATERFALL_MEMORY_READ_TOKEN: 'read-only', WATERFALL_MEMORY_APPEND_TOKEN: 'append-only' };
+  const live = runWith(env, 'dashboard', 'waterfall').rows[0];
+  assert.equal(live.memory.version, 0);
+  const file = join(state, project.key, 'shared.json');
+  const before = readFileSync(file, 'utf8');
+  const denied = runWith({ ...env, DENIED: '1' }, 'resume', 'waterfall').rows[0];
+  assert.match(denied.memoryWarning, /没有该项目的记忆权限.*缓存/);
+  assert.equal(readFileSync(file, 'utf8'), before);
+  runWith(env, 'dashboard', 'waterfall', '--quick');
+  const failed = runWith(env, 'sync', 'waterfall', record.id);
+  assert.equal(failed.code, 1);
+  assert.match(failed.rows[0].failure, /同步结果未知/);
+  assert.doesNotMatch(JSON.stringify(failed), /private request details|append-only/);
+  assert.equal(readFileSync(events, 'utf8'), 'GET\nGET\nGET\nPOST\n');
 });

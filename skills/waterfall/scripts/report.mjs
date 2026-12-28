@@ -15,7 +15,8 @@ function nextStep(row) {
   const own = remote?.prs.find(pr => owns(pr, project, local.branch));
   if (own && ['冲突', '待修改', '检查出错', '检查失败'].includes(state(own))) return '处理 ' + label(own);
   const current = history.recent[0];
-  if (current && !current.version && current.checkpoint.baseVersion < row.memory?.version) {
+  if (current && !current.version && current.checkpoint.baseVersion < row.memory?.version &&
+      history.sampleCount !== row.memory.version) {
     return '先核对共享 v' + row.memory.version + ' 与本机交接的差异';
   }
   if (history.recent.length) return history.recent[0].checkpoint.next;
@@ -41,11 +42,13 @@ export function report(row, detail = false, includeSource = true) {
     : 'PR 未核实';
   const status = remote ? `${source} ${time(remote.checkedAt)}` : source;
   const checkpoint = history.recent[0]?.checkpoint;
+  const onlySamples = memory?.version > 0 && history.sampleCount === memory.version;
+  const shared = !memory ? '' : onlySamples ? ' · 共享仅有验收样本' : ' · 共享 v' + memory.version;
   const pending = checkpoint && memory && !history.recent[0].version;
   const activity = checkpoint?.done || (pr.length && !owns(pr[0], project, local.branch)
     ? '其他分支 #' + pr[0].number + ' ' + pr[0].title : local.commits?.[0]);
   const lines = [
-    `${project.name} · ${progress} · ${summary}${tasks}${includeSource ? ' · ' + status : ''}`,
+    `${project.name} · ${progress} · ${summary}${tasks}${shared}${includeSource ? ' · ' + status : ''}`,
     `  ${pending ? '本机未同步 · ' : ''}${short(activity || '进度未核实', 48)} → ${short(nextStep(row))}`,
   ];
   if (memoryWarning) lines.push('  ' + memoryWarning);
@@ -65,7 +68,9 @@ export function report(row, detail = false, includeSource = true) {
     if (remote.issues.length) lines.push('待办 · ' + remote.issues.map(i => '#' + i.number + ' ' + short(i.title, 26)).join('、'));
   }
   if (memory) lines.push('共享记忆 · v' + memory.version + (memory.fromReceipt ? ' · 同步回执 ' : ' · ') + time(memory.checkedAt));
-  if (!checkpoint) lines.push('本分支还没有交接记录');
+  if (!checkpoint) lines.push(memory?.version > 10
+    ? '本机和共享最近 10 条中未找到本分支交接，更早的记录尚未核实'
+    : '本分支未找到开发交接');
   if (checkpoint && local.head !== checkpoint.head) lines.push('⚠ HEAD 已变化，核对上次验收后新增的提交');
   if (local.commits) lines.push('最近提交 · ' + local.commits.slice(0, 2).map(c => short(c, 64)).join(' / '));
   for (const [i, item] of history.recent.entries()) {

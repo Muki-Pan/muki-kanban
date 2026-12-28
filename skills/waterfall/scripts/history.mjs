@@ -33,6 +33,7 @@ export async function readCheckpoint(project, id) {
 }
 
 const byVersion = (a, b) => b.version - a.version;
+const sample = c => c.risk === '测试记录，不代表产品开发进展' && c.done.startsWith('Preview 跨端验收样本 ');
 
 export async function loadHistory(project) {
   const shared = await read(project, 'shared');
@@ -69,7 +70,12 @@ export async function loadHistory(project) {
 
 export function history(local, branch, memory, limit = 3) {
   const confirmed = new Map();
+  const samples = new Set();
   for (const { checkpoint, version, savedAt } of memory?.entries || []) {
+    if (sample(checkpoint)) {
+      samples.add(checkpoint.id);
+      continue;
+    }
     confirmed.set(checkpoint.id, { checkpoint, version, savedAt, source: '共享' });
   }
   // Compare device timestamps only within this machine. Keep its latest
@@ -78,6 +84,7 @@ export function history(local, branch, memory, limit = 3) {
   const seen = new Set();
   for (const row of local.sort((a, b) => b.checkpoint.createdAt.localeCompare(a.checkpoint.createdAt))) {
     const { id, branch } = row.checkpoint;
+    if (sample(row.checkpoint) || samples.has(id)) continue;
     if (row.version) confirmed.set(id, row);
     else if (!confirmed.has(id)) (seen.has(branch) ? older : pending).push(row);
     seen.add(branch);
@@ -85,7 +92,7 @@ export function history(local, branch, memory, limit = 3) {
   const sorted = [...pending, ...[...confirmed.values()].sort(byVersion), ...older];
   const same = sorted.filter(row => row.checkpoint.branch === branch);
   const other = sorted.find(row => row.checkpoint.branch !== branch);
-  return { recent: same.slice(0, limit), other, latest: sorted[0] };
+  return { recent: same.slice(0, limit), other, latest: sorted[0], sampleCount: samples.size };
 }
 
 export function draft(project, local, snapshot, shared, options) {
