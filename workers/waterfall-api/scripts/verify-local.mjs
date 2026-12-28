@@ -409,7 +409,8 @@ async function main() {
     const ownerHtml = await ownerPage.text();
     assert(
       ownerPage.status === 200 &&
-        ownerHtml.includes('Agent Credentials') &&
+        ownerHtml.includes('/owner/api/credentials') &&
+        ownerHtml.includes('/owner/api/approvals/pending') &&
         ownerHtml.includes('签发') &&
         ownerHtml.includes('/owner/api/me'),
       'cred02a.owner_console_html',
