@@ -2,6 +2,9 @@
 
 Cloudflare Worker + D1. Agent-first SoT: credentials (02A), MCP `/mcp` (02B), agent loop (02C), GPT read-only bridge (02D).
 
+For the Waterfall Skill and scoped project checkpoints, see [local setup, permissions and acceptance](../../docs/WATERFALL-SKILL.md).
+Run `npm run verify:memory` for an isolated local Worker, D1 and Connector test. The Worker imports the shared contract from `../../skills/waterfall/scripts/contract.mjs` in this repository.
+
 ## Local
 
 ```bash

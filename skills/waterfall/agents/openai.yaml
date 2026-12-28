@@ -1,0 +1,4 @@
+interface:
+  display_name: "Waterfall"
+  short_description: "查看跨项目进度，恢复开发现场，核对分支和 PR，整理交接记录"
+  default_prompt: "用 $waterfall 看一下项目进度和最需要我处理的事。"

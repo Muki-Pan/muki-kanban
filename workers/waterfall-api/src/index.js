@@ -21,6 +21,7 @@ import {
 } from './credentials.js';
 import { ownerConsoleHtml } from './owner-console.js';
 import { handleMcp } from './mcp.js';
+import { memoryRequest } from './memory.js';
 import { openApiFull, openApiReadonly } from './openapi-readonly.js';
 
 function json(data, status = 200) {
@@ -165,6 +166,15 @@ export default {
       const { actor, error } = await withActor(env, request, null);
       if (error) return error;
       return json({ actor });
+    }
+
+    const memory = pathname.match(/^\/v1\/projects\/([a-z0-9_-]+)\/memory$/);
+    if (memory) {
+      const { actor, error } = await withActor(env, request, null);
+      if (error) return error;
+      if (url.search) return ownerJson({ error: 'unexpected_query' }, 400);
+      const result = await memoryRequest(env.DB, actor, memory[1], request, env.WATERFALL_LYRIC_POOL_REPO);
+      return ownerJson(result, result.ok ? 200 : result.code);
     }
 
     // Credential management lives under /owner/api/* (Access path aligned). Legacy /v1/credentials → gone.

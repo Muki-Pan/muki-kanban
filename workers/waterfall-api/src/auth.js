@@ -1,9 +1,11 @@
 import { sha256Hex, nowIso } from './crypto.js';
+import { MEMORY_SCOPES } from './memory.js';
 
 /** Reserved scopes for later phases — may appear in schema/docs but are not granted to GPT seed. */
 export const RESERVED_SCOPES = Object.freeze(['planning:write', 'review:write']);
 
 export const ALL_AGENT_SCOPES = Object.freeze([
+  ...MEMORY_SCOPES,
   'tasks:read',
   'tasks:claim',
   'tasks:update',

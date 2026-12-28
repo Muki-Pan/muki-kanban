@@ -118,6 +118,9 @@ export function resolveScopes({ template, scopes } = {}) {
   if (unknown.length) {
     return { ok: false, code: 400, error: 'invalid_scopes', unknown };
   }
+  if (resolved.some(s => s.startsWith('memory:')) && !resolved.every(s => s.startsWith('memory:'))) {
+    return { ok: false, code: 400, error: 'dedicated_memory_credential_required' };
+  }
 
   return { ok: true, scopes: resolved };
 }

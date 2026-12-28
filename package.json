@@ -5,7 +5,10 @@
     "main": "server.js",
     "scripts": {
         "start": "node server.js",
-        "dev:css": "tailwindcss -i ./src/tailwind.css -o ./styles.css --watch"
+        "dev:css": "tailwindcss -i ./src/tailwind.css -o ./styles.css --watch",
+        "waterfall": "node skills/waterfall/scripts/waterfall.mjs",
+        "test:waterfall": "node --test tests/waterfall.test.mjs connector/tests/*.test.mjs",
+        "verify:waterfall": "npm run test:waterfall && npm --prefix workers/waterfall-api run verify:memory"
     },
     "dependencies": {
         "express": "^4.18.2"
